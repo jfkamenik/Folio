@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Folio</title>
+<link rel="stylesheet" href="katex/katex.min.css">
+<link rel="stylesheet" href="folio.css">
+<script defer src="katex/katex.min.js"></script>
+<script defer src="folio.js"></script>
+</head>
+<body>
+<aside>
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#9d9bff" d="M2 9l16 7 16-7v18l-16 7-16-7z"/><path fill="#dfdeff" d="M5 4l13 6 13-6v18l-13 6-13-6z"/><path fill="#fff" d="M18 10 31 4v18l-13 6z"/><path fill="#aaa6ff" d="M11 1l7 3v18l-7-3z"/></svg>Folio</div>
+  <nav id="nav" aria-label="Library"></nav>
+  <div id="subjects"></div>
+  <div class="sky" aria-hidden="true"><svg id="waves" viewBox="0 0 220 145" preserveAspectRatio="none"></svg></div>
+  <div id="tools"></div>
+</aside>
+<main>
+  <div class="bar">
+    <div id="heading"></div>
+    <div class="topactions">
+      <label id="searchBox"><span data-icon="search"></span><input id="query" type="search" aria-label="Search papers" placeholder="Search papers" autocomplete="off" spellcheck="false"><kbd>⌘ F</kbd></label>
+      <button id="refresh" class="square" data-act="refresh" title="Refresh arXiv (⌘R)" aria-label="Refresh arXiv"><span data-icon="sync"></span></button>
+    </div>
+  </div>
+  <div class="controls" id="controls"></div>
+  <section id="scroller" aria-label="Papers" tabindex="-1">
+    <div id="notice"></div>
+    <div id="list"><div class="empty">Opening your library…</div></div>
+    <div id="pages"></div>
+  </section>
+</main>
+<dialog id="dialog" aria-labelledby="modalHeading"><div id="modal"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
