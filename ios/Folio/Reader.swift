@@ -3,6 +3,11 @@ import Observation
 
 @MainActor @Observable
 final class Reader {
+    static let summaryScope = "summary.iphone"
+    var summaryOptions = SummaryOptions.load(Reader.summaryScope) {
+        didSet { summaries.removeAll() }
+    }
+    var summaries: [String: PaperSummary] = [:]
     let service = Arxiv()
     private let storage = Storage()
     private(set) var library = Library()
@@ -50,6 +55,11 @@ final class Reader {
         }
         revision += 1
         try await storage.save(state, revision: revision)
+        if library.settings.profile?.source != settings.profile?.source, summaryOptions.personalize {
+            summaryOptions.personalize = false
+            try summaryOptions.save(Self.summaryScope)
+        }
+        summaries.removeAll()
         library = state
         if changed {
             ranked = []

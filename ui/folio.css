@@ -127,6 +127,18 @@ h2 a:hover {color:#5046b9;text-decoration:none}
 .brief .insight {margin-bottom:8px;display:block;color:#554b97;font-size:14px}
 .brief .quote {border-left:2px solid #c7c4f4;padding-left:13px}
 .brief .mini,.summary .mini {color:#746ba5;font-size:10px;margin:0 0 5px}
+.summary {padding:14px 16px;border-radius:10px;background:#f5f5fc}
+.summary strong {font-weight:620;color:#463f97;margin-right:4px}
+.summary p+p {margin-top:7px}
+.summary small {display:block;margin-top:8px;color:#666e83}
+.ai-status,.ai-error {margin-top:12px;font-size:13px;color:var(--tint);line-height:1.55}
+.ai-status {display:flex;align-items:center;gap:7px}
+.ai-status svg {animation:spin 1s linear infinite}
+.ai-error {color:#95402e}
+.ai-status button,.ai-error button {text-decoration:underline;margin-left:6px}
+.notice.info {overflow-wrap:anywhere}
+.left,.right {flex-wrap:wrap}
+.foot .right {flex-shrink:0}
 .foot {gap:8px;padding-top:14px;margin-top:15px;border-top:1px solid #edeef3}
 .foot button,.foot a {font-size:12.5px;color:#667086;font-weight:510;gap:6px;line-height:1.5;min-height:24px}
 .foot svg.icon {width:15px;height:15px}
@@ -210,7 +222,7 @@ dialog::backdrop {background:#181b37a0;backdrop-filter:blur(3px);-webkit-backdro
 @media(max-height:695px){.brand{padding-top:18px;padding-bottom:16px}#subjects{margin-top:12px;padding-top:12px}.subjects button{height:29px}aside button{height:34px}.bar{padding-top:15px;padding-bottom:13px}.controls{padding-bottom:9px}.sky{opacity:.5}#tools{padding-top:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
-@media(max-width:1020px){#tools .profile svg.icon{display:none}.profile strong{font-size:12px}}
+@media(max-width:1020px){#tools .profile svg.icon{display:none}.profile strong{font-size:12px}.datehint{display:none}}
 aside button {white-space:nowrap}
 #waves {max-height:100%}
 @media(max-width:915px){

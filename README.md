@@ -4,6 +4,8 @@
 
 **[Download Folio 1.1 for Mac (.pkg)](https://github.com/jfkamenik/Folio/releases/download/v1.1/Folio-1.1-macOS-universal.pkg)** · [Release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.1) · [Run on iPhone](ios/README.md) · [Build from source](#build-from-source)
 
+**On the main branch** · [AI summaries](#optional-ai-summaries) can use PDF excerpts and a provider you choose. To try them, [build the Mac preview](#build-from-source) or open the current iPhone project in Xcode.
+
 ![Folio showing three ranked papers, subject filters and abstract previews](Folio-preview.png)
 
 *Example screen with a fictional researcher and simulated papers.*
@@ -27,7 +29,7 @@ cd ~/Downloads && shasum -a 256 -c Folio-1.1-macOS-universal.pkg.sha256
 
 ## Run on iPhone
 
-[Download the Folio 1.1 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.1.zip), unzip it and open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) in Xcode 16 or newer. Choose a simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [iPhone guide](ios/README.md) for setup, gestures and testing. There is no App Store or TestFlight build.
+Download the [current source with AI summaries](https://github.com/jfkamenik/Folio/archive/refs/heads/main.zip) or the [Folio 1.1 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.1.zip). Unzip it and open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) in Xcode 16 or newer. Choose a simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [iPhone guide](ios/README.md) for setup, gestures and testing. There is no App Store or TestFlight build.
 
 The standalone SwiftUI app supports profile previews, subject selection, ranking, continuous scrolling, Catch up, bookmarks, feedback and offline reading. It checks for a daily edition when opened or brought to the foreground. Each device keeps its own library and calculates scores locally. The phone italicizes single-letter math variables and keeps more complex equations in TeX. Ollama summaries are available only on Mac.
 
@@ -44,7 +46,7 @@ Drag the standard macOS title bar to move the window. Closing the window keeps t
 
 - **Daily feed** opens the latest available announcement. Scroll to load more cards automatically. Search and subject filters cover the whole list, including papers farther down. Use the date menu to revisit one of the last 45 downloaded editions. Weekends, holidays and failed downloads can leave an earlier date on screen.
 - **Catch up** (⌘3) ranks the past **1–30 days** together, with a default of seven. Choose a preset or enter a whole number, check the inclusive dates and click **Find papers**. Folio searches arXiv even for days your Mac was offline. Click the date range to change it, or use **Open last search** in the dialog to reopen the previous results offline.
-- **Read more** expands an abstract. Click a title to open its arXiv record, **PDF** to read the paper or the copy icon to copy its link. **Highlights** pairs a sentence selected from the abstract with matching research when there is a useful connection. The list icon switches to compact mode.
+- **Read more** expands an abstract. Click a title to open its arXiv record, **PDF** to read the paper or the copy icon to copy its link. **AI summary** generates a reading note on demand once configured. **Excerpts** shows a sentence from the abstract with local matching clues. The list icon switches to compact mode.
 - Click a **point score** for the reasons behind it and related papers. The score measures relative affinity within an edition. A score of 60 does not imply a 60% chance you will find a paper useful.
 - **Interesting** and **Less relevant** affect the next refresh. Choose **Rerank now** after rating a paper to apply feedback immediately. Click the same thumb again to undo it. **Feedback** lets you review and revise past votes. **Saved** is a separate reading list. Neither bookmarks nor opening links affect scores.
 - Under **Tune ranking**, set the half-life of your publication history, enter priority topics, follow authors or paste arXiv paper IDs and links. Specify one author or paper per line. Full names help distinguish authors who share a surname. The initial two-year half-life gives more influence to current work while preserving a smaller contribution from older research.
@@ -80,15 +82,32 @@ Folio builds sparse TF-IDF vectors of words and two-word phrases with extra weig
 
 [IArxiv’s published description](https://ai-sunrise.com/projects/iarxiv/) describes topic models and learning from readership. Folio uses explicit feedback and keeps the model local. [ArXivDigest](https://arxiv.org/abs/2009.11576) also motivated showing the reason for a match. A local experiment in `test_ranking.py` hid later small-team works and measured how highly they ranked against 185 daily papers. Five overlapping time splits yielded mean average precision of 0.656 with two-year weighting and 0.657 without age decay. Authorship is a proxy for interest. This experiment provides no evidence of an advantage over IArxiv. The most useful evaluation will come from your own ratings.
 
-## Optional AI summaries on Mac
+## Optional AI summaries
 
-Highlights are local extracted text and rule-based explanations. For on-demand generative summaries, run [Ollama](https://docs.ollama.com/quickstart) with a downloaded text model. In **Tune ranking**, click **Scan models**, select it and apply. **AI summary** then appears on papers. Folio sends the title, abstract, matched titles, matching signals and priority topics to the Ollama API on 127.0.0.1 only when requested. It filters out remote models. You can also disable cloud features in [Ollama's settings](https://docs.ollama.com/faq). Summaries last for the current session and should be checked against the abstract. No model is downloaded by the app.
+The current source adds on-demand summaries on Mac and iPhone. The published 1.1 Mac build supports the earlier Ollama option. Reading and ranking work with AI turned off.
+
+1. On Mac choose **Folio → AI Summaries…** or click **AI summaries** in the sidebar. On iPhone open **Tune feed → AI summaries**, or tap **Set up AI summaries** on a paper.
+2. Choose a provider from the table below. Enter your own model ID and key if required. **Test connection** sends a short test prompt with no paper or research details. Providers may charge for tests and summaries.
+3. Choose **Abstract + PDF excerpts** or **Abstract only**. Enable **Include research context** to request a specific comparison with your interests. Save the settings.
+4. Choose **AI summary** on a paper. Folio asks for the main finding, approach, caveat and, when context is available, a possible application to your research. Check numbers and page references against the original. The model can make mistakes.
+
+| Provider | Setup |
+| --- | --- |
+| OpenAI | Enter a personal [API key](https://platform.openai.com/api-keys). The suggested model is [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini). You can change the model ID to one available to your API account. |
+| OpenAI compatible | Enter the full HTTPS Chat Completions URL, such as `https://example.org/v1/chat/completions`, and the server’s model ID. Use the key field for bearer authentication, or leave it empty for a server without authentication. Mac also accepts `http://127.0.0.1:PORT/v1/chat/completions` for local servers. Redirects and URLs containing credentials, query strings or fragments are rejected. |
+| Ollama on this Mac | Start [Ollama](https://docs.ollama.com/quickstart) with a downloaded text model, click **Scan models** and choose one. Folio checks for remote models and uses only the local Ollama service on `127.0.0.1:11434`. Existing Ollama profiles retain their model and abstract-only input. |
+
+**What gets shared.** Select an endpoint you trust. A summary sends the title and abstract to that provider. PDF mode also fetches the latest PDF from arXiv and extracts text on your device. It selects passages from up to 100 pages, favoring results, methods and limitations. The provider receives up to 24,000 characters of those passages (8,000 for Ollama), with PDF page numbers. Images, tables and equations can be lost during extraction. If the PDF is unavailable or unreadable, **Try abstract only** makes a separate request using the shorter input. Folio never generates summaries during refresh, scrolling or ranking.
+
+**Research context** adds up to 12 priority topics and three matched titles. It is off by default for hosted providers. The app does not attach your profile, votes, library or full PDF. The paper text itself can include author names. API keys stay in the device’s Keychain and are used for their configured endpoint. Enter a replacement and save, or choose **Remove saved key** to delete it immediately. Switching to **Off** keeps the key available for later use. Provider retention policies apply to submitted text.
+
+**Revisit a summary** by switching between **Abstracts** and **AI summaries** on Mac, or **Abstract** and **AI summary** in the iPhone paper view. Generated text stays in memory during the session. Changing settings clears it. **Clear summary** discards one answer so you can request a new one. On Mac, **Excerpts** still shows a selected sentence and local matching clues offline.
 
 ## Mac schedule and local files
 
 When enabled, a per-user LaunchAgent runs at **07:15 local time**. The 08:15 and 10:15 checks skip a completed morning refresh. Login and app startup check for a missed edition. A sleeping Mac can [run the missed task when it wakes](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/ScheduledJobs.html). A powered-off or logged-out Mac cannot fetch papers. Scheduled refresh fetches the latest [arXiv RSS announcement](https://info.arxiv.org/help/rss.html). Use **Catch up** to search intervening submissions on demand. Requests are serialized and spaced under the [arXiv usage terms](https://info.arxiv.org/help/api/tou.html).
 
-The local database, request lock and refresh logs live in `~/Library/Application Support/Folio/`. Back up `library.sqlite` when Folio and its worker are idle. Removing the app does not remove the data. Import uses public profile metadata, and arXiv receives the selected category codes, catch-up dates and any paper IDs requested for lookup. No account or API key is required. The interface uses locally bundled [KaTeX](ui/katex/LICENSE) for mathematics.
+The local database, request lock and refresh logs live in `~/Library/Application Support/Folio/`. Back up `library.sqlite` when Folio and its worker are idle. Removing the app does not remove the data. Import uses public profile metadata, and arXiv receives the selected category codes, catch-up dates and any paper IDs requested for lookup. Reading and ranking require no account or API key. The interface uses locally bundled [KaTeX](ui/katex/LICENSE) for mathematics.
 
 To update, quit Folio and run the new package. Your library stays in place. To uninstall, choose **Folio → Disable Daily Refresh** if enabled, quit the app and move it to the Trash. Keep the library if you want to restore your ratings later.
 
@@ -99,15 +118,15 @@ Use macOS 14+ with Python 3.9+ and the Xcode command line tools. Install the too
 ```sh
 git clone https://github.com/jfkamenik/Folio.git
 cd Folio
-bash release.sh
-(cd dist && shasum -a 256 -c Folio-*-macOS-universal.pkg.sha256)
-open dist/Folio-*-macOS-universal.pkg
+bash release.sh --preview
+(cd dist && shasum -a 256 -c Folio-*-preview-*-macOS-universal.pkg.sha256)
+open dist/Folio-*-preview-*-macOS-universal.pkg
 ```
 
-`bash release.sh` runs the offline Python tests, builds the universal app and creates a per-user **.pkg** and SHA-256 checksum in `dist/`. It verifies the package destination, payload, upgrade behavior, app signature, both architectures and startup with an empty library. It does not publish to GitHub. The last command opens Installer. If you have several builds, open the desired package in Finder.
+The `--preview` flag includes the build number in the installer filename so local tests preserve the released file. With or without this flag, `bash release.sh` runs the offline Python tests, builds the universal app and creates a per-user **.pkg** and SHA-256 checksum in `dist/`. It verifies the package destination, payload, upgrade behavior, app signature, both architectures and startup with an empty library. It does not publish to GitHub. The last command opens Installer. If you have several builds, open the desired package in Finder.
 
 - `bash build.sh` only builds the app and prints its path. For a first install with the background job already enabled, `bash install.sh` builds and copies the app into the home Applications folder and stops if Folio already exists.
-- `python3 -B -m unittest` runs offline feed, storage and ranking tests. `python3 -B qa/mac.py` opens a temporary QA app, checks the native title bar and exercises the feed in WKWebView with synthetic data. `ios/test.sh` runs the iPhone core tests.
+- `python3 -B -m unittest` runs offline feed, storage and ranking tests. `python3 -B qa/mac.py` opens a temporary QA app, checks the native title bar and exercises the feed and summary controls in WKWebView with synthetic data and a loopback test server. `ios/test.sh` runs the iPhone core tests and checks the shared Swift summary client with a synthetic PDF and simulated provider responses.
 - `python3 -B schedule.py remove` disables the job. `python3 -B schedule.py install` restores it. Both commands operate on the copy installed in your home Applications folder.
 - `node --check ui/folio.js` checks the JavaScript syntax if you have Node installed. The optional `bash build.sh --qa` build adds a test driver for WKWebView snapshots. Keep QA builds and their temporary libraries separate from your main library.
 - Set `FOLIO_HOME` to an isolated directory for tests. The benchmark accepts two JSON files from `profiles.import_profile` and `feeds.fetch` via `python3 -B test_ranking.py --benchmark profile.json feed.json`. Keep personal data outside the repository.

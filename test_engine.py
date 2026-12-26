@@ -1,5 +1,4 @@
 import datetime as dt
-import json
 from pathlib import Path
 import tempfile
 import time
@@ -148,9 +147,8 @@ class EngineTest(unittest.TestCase):
         before = self.search([older, PAPER])
         self.ask("mark", library="catchup", field="saved", value=1, id=older["id"])
         self.ask("mark", library="catchup", field="vote", value=1, id=older["id"])
-        with patch.object(engine, "summarize", return_value={"answer":"OK"}) as summarize:
-            self.ask("summary", library="catchup", id=older["id"])
-            self.assertEqual(summarize.call_args.args[0]["id"], older["id"])
+        context = self.ask("summaryContext", library="catchup", id=older["id"])
+        self.assertEqual(context["id"], older["id"])
         cfg = self.ask()["prefs"]
         cfg["seeds"] = [older["id"]]
         with patch.object(engine.feeds, "lookup", side_effect=AssertionError):
@@ -195,21 +193,17 @@ class EngineTest(unittest.TestCase):
             fetch.assert_not_called()
         self.assertEqual(self.search([PAPER], days=30)["catchup"]["first"], "2026-01-04")
 
-    def test_local_summary_only(self):
-        cfg=dict(model="local",topics=["muon"])
-        with patch.object(engine,"ollama",return_value={"models":[{"name":"a:cloud"},{"name":"local"}]}):
-            self.assertEqual(engine.models(),["local"])
-        with patch.object(engine,"ollama",side_effect=[{"models":[{"name":"local"}]},{"remote_host":"example.org"}]) as call:
-            with self.assertRaisesRegex(ValueError,"downloaded"):
-                engine.summarize(PAPER,cfg)
-            self.assertEqual(call.call_count,2)
-        with patch.object(engine,"ollama",side_effect=[{"models":[{"name":"local"}]}, {}, {"response":"Summary."}]) as call:
-            summary=engine.summarize(self.ask()["papers"][0],cfg)
-            self.assertEqual(summary["answer"],"Summary.")
-            data=json.loads(call.call_args[0][1]["prompt"])
-            self.assertEqual(data["topics"],["muon"])
-            self.assertNotIn("authors",data)
-            self.assertNotIn("source",data)
+    def test_summary_context_is_limited_and_scoped(self):
+        prefs = self.ask()["prefs"]
+        self.ask("configure", prefs=dict(prefs, topics=["muon"], authors=["Researcher"], api_key="ignored"))
+        ctx = self.ask("summaryContext", day=ISSUE["date"], id=PAPER["id"])
+        self.assertEqual(set(ctx), {"title", "abstract", "topics", "related", "id"})
+        self.assertEqual(ctx["topics"], ["muon"])
+        self.assertNotIn("api_key", self.ask()["prefs"])
+        self.ask("mark", day=ISSUE["date"], id=PAPER["id"], field="saved", value=1)
+        self.assertEqual(self.ask("summaryContext", library="saved", id=PAPER["id"]), ctx)
+        with self.assertRaises(ValueError):
+            engine.dispatch(self.db, dict(op="summaryContext", key=2, day=ISSUE["date"], id=PAPER["id"]))
 
     def test_reject_downgrade(self):
         self.db.execute("UPDATE profiles SET updated=0")

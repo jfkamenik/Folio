@@ -43,6 +43,10 @@ actor Arxiv {
         return body
     }
 
+    func pdf(_ url: URL) async throws -> Data {
+        try await data(url.absoluteString)
+    }
+
     private func atom(_ query: String, start: Int = 0, count: Int = 100) async throws -> Metadata {
         let bytes = try await data("https://export.arxiv.org/api/query",
                                    ["search_query": query, "start": "\(start)", "max_results": "\(count)",

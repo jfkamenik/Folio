@@ -41,6 +41,7 @@ struct CoreTests {
         try await profiles()
         try ranking()
         try await storage()
+        try await summaries()
         print("Folio for iPhone · all core checks passed")
     }
 

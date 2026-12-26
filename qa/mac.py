@@ -1,11 +1,14 @@
 """Offline Mac UI smoke test. Run with python3 -B qa/mac.py in a GUI session."""
 import contextlib
 import datetime as dt
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,7 +67,36 @@ await action('previousSearch');return library==='catchup'&&filtered.length===44&
 $('#query').value='distinct historical';render();await action('save',$('[data-act=save]'));await action('like',$('[data-act=like]'));return !!state.marks[filtered[0].id].saved&&state.marks[filtered[0].id].vote===1
 await action('saved');return shown===1&&$('.card h2').innerText.includes('historical')
 await action('daily');return filtered.length===43&&$('#scroller').scrollTop===0
+return ai.enabled&&!ai.pdf&&!!$('#tools [data-act=summarySettings]')&&!!$('[data-act=summary]')
+await action('mode',$('[data-value=ai]'));return mode==='ai'&&generated.size===0
+await action('summary',$('[data-act=summary]'));return $('.summary')?.textContent.includes('Abstract only')&&$('.summary strong')?.textContent==='Finding'&&!$('.summary img')
+await action('expand',$('[data-act=expand]'));return !$('.summary')&&!!$('.abstract:not(.clipped)')
+await action('expand',$('[data-act=expand]'));return !!$('.summary')
+await action('mode',$('[data-value=abstract]'));return !$('.summary')
+await action('summary',$('[data-act=summary]'));return !!$('.summary')
+await action('clearAI',$('[data-act=clearAI]'));return !$('.summary')&&!generated.size
+await action('summary',$('[data-act=summary]'));return $('.ai-error')?.innerText.includes('Access denied')&&!$('.ai-error').innerText.includes('sensitive')
 """.strip().splitlines()
+
+
+class LocalModel(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert self.path == "/v1/chat/completions" and self.headers.get("Authorization") is None
+        assert body["model"] == "local-test"
+        paper = json.loads(body["messages"][1]["content"].splitlines()[0])
+        assert set(paper) == {"title", "abstract"}
+        self.server.calls += 1
+        if self.server.calls == 1:
+            answer = "Finding — A synthetic finding. <img src=x>\nApproach — Simulated events."
+            response = {"choices": [{"message": {"content": answer}, "finish_reason": "stop"}]}
+            self.send_response(200)
+        else:
+            response = {"error": "sensitive"}
+            self.send_response(401)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(response).encode())
 
 
 def run():
@@ -75,9 +107,17 @@ def run():
             seed(db)
         (Path(folder) / "steps.txt").write_text("\n".join(STEPS))
         env = dict(os.environ, FOLIO_HOME=str(engine.HOME), FOLIO_QA=folder)
-        log = subprocess.check_output([app + "/Contents/MacOS/Folio"], env=env, text=True, timeout=90)
+        with HTTPServer(("127.0.0.1", 0), LocalModel) as server:
+            server.calls = 0
+            env["FOLIO_TEST_PORT"] = str(server.server_port)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                log = subprocess.check_output([app + "/Contents/MacOS/Folio"], env=env, text=True, timeout=90)
+            finally:
+                server.shutdown()
         if any(f"step {i} success(1)" not in log for i in range(len(STEPS))):
             raise SystemExit("Mac UI check failed\n" + log)
+        assert server.calls == 2, "Unexpected summary request count"
         print(f"Folio for Mac · {len(STEPS)} UI checks passed")
 
 

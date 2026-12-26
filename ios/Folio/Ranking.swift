@@ -4,6 +4,7 @@ struct Recommendation: Identifiable, Sendable {
     let paper: Paper
     var score = 0
     var reasons: [String] = []
+    var relatedTitles: [String] = []
     var id: String { paper.id }
 }
 
@@ -97,7 +98,11 @@ enum Ranking {
                 if contribution > closest { closest = contribution; related = works[i].title }
             }
             score += 0.65 * closest
-            if closest > 0.05 { reasons.append("Similar to your work “\(related)”") }
+            var matches = [String]()
+            if closest > 0.05 {
+                reasons.append("Similar to your work “\(related)”")
+                matches.append(related)
+            }
             let text = topics.isEmpty ? "" : " " + canonical(paper.title + " " + paper.abstract) + " "
             let hits = topics.filter { text.contains(" " + $0 + " ") }
             if !hits.isEmpty {
@@ -110,7 +115,10 @@ enum Ranking {
             }
             if let i = (works.count..<voteStart).max(by: { dots[$0] < dots[$1] }) {
                 score += dots[i]
-                if dots[i] > 0.04 { reasons.append("Reference · \(sources[i].title)") }
+                if dots[i] > 0.04 {
+                    reasons.append("Reference · \(sources[i].title)")
+                    matches.append(sources[i].title)
+                }
             }
             var up = 0.0, down = 0.0
             for (i, vote) in votes.enumerated() where vote.id != paper.id {
@@ -121,7 +129,7 @@ enum Ranking {
             if up > 0.12 { reasons.append("Similar to papers you found interesting") }
             if down > 0.12 { reasons.append("Similar to papers you marked less relevant") }
             let points = Int((100 * (1 - exp(-2 * max(0, score)))).rounded())
-            results.append((score, Recommendation(paper: paper, score: points, reasons: reasons)))
+            results.append((score, Recommendation(paper: paper, score: points, reasons: reasons, relatedTitles: matches)))
         }
         // Preserve the penalty from negative votes even when both displayed scores round to zero.
         results.sort {

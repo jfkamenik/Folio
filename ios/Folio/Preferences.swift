@@ -8,6 +8,7 @@ struct Preferences: View {
     @State private var pending = false
     @State private var error: String?
     @State private var review = false
+    @State private var showingAI = false
     @Environment(Reader.self) private var reader
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
@@ -56,6 +57,13 @@ struct Preferences: View {
                 } footer: {
                     Text("Folio checks arXiv on opening after 07:15 local time. Pull down to refresh anytime.")
                 }
+                if !firstRun {
+                    Section {
+                        Button { showingAI = true } label: {
+                            Label("AI summaries", systemImage: "sparkles")
+                        }
+                    } footer: { Text(reader.summaryOptions.label) }
+                }
                 Section("Priority topics") {
                     TextField("Topics, separated by commas", text: $draft.topics, axis: .vertical)
                         .lineLimit(1...8)
@@ -96,6 +104,9 @@ struct Preferences: View {
                     if pending { ProgressView() }
                     else { Button(firstRun ? "Start" : "Apply") { save() }.disabled(draft.categories.isEmpty) }
                 }
+            }
+            .sheet(isPresented: $showingAI) {
+                SummarySetup()
             }
             .sheet(isPresented: $review) {
                 if let profile = preview {

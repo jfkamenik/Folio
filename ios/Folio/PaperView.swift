@@ -110,8 +110,7 @@ private struct PaperDetail: View {
                     .padding(12)
                     .background(Color.folioAccent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
                 }
-                Text("Abstract").font(.headline)
-                Text(paper.abstract.paperText).lineSpacing(5).textSelection(.enabled)
+                SummaryPanel(item: item)
                 HStack {
                     Link("arXiv record", destination: paper.url)
                     Spacer()

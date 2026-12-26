@@ -2,10 +2,19 @@
 # Build and verify a local installer without installing or publishing it.
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ $# -gt 1 || ( $# -eq 1 && $1 != --preview ) ]]; then
+    echo "Usage: bash release.sh [--preview]" >&2
+    exit 2
+fi
 python3 -B -m unittest
 app=$(bash build.sh)
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
-name="Folio-$version-macOS-universal.pkg"
+label=$version
+if [[ ${1:-} == --preview ]]; then
+    build=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Contents/Info.plist")
+    label="$version-preview-$build"
+fi
+name="Folio-$label-macOS-universal.pkg"
 stage=$(mktemp -d "${TMPDIR:-/private/tmp}/folio-installer.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 

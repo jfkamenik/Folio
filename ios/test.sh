@@ -1,10 +1,10 @@
 #!/bin/sh
-# Exercise the exact Foundation code used by the app without an iPhone or network.
+# Exercise the reader and shared summary client without an iPhone, network or API key.
 set -eu
 cd "$(dirname "$0")"
 work=$(mktemp -d -t folio-swift)
 trap 'rm -rf "$work"' EXIT
 xcrun swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/modules" \
   Folio/Library.swift Folio/Metadata.swift Folio/Arxiv.swift Folio/Ranking.swift \
-  Folio/Storage.swift Tests/CoreTests.swift -o "$work/CoreTests"
+  Folio/Storage.swift Folio/Summaries/*.swift Tests/CoreTests.swift Tests/SummaryTests.swift -o "$work/CoreTests"
 "$work/CoreTests" "$work/database"

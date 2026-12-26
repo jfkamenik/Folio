@@ -1,4 +1,3 @@
-
 const $ = s=>document.querySelector(s)
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const paths={
@@ -60,7 +59,7 @@ const batchSize=12
 let state, library='daily', subject='', mode='abstract', shown=0, filter='', filtered=[], cursor=-1, loading=false, changing=false, staged=[], toastTimer, revision=0
 const expandedCards=new Set(), authors=new Set(), reasons=new Set(), generated=new Map()
 async function api(op,args={}){
- const raw=await window.webkit.messageHandlers.folio.postMessage({op,key:state?.key??null,...args})
+ const raw=await window.webkit.messageHandlers.folio.postMessage({op,key:state?.key??null,scope:state?.summaryScope,...args})
  const res=JSON.parse(raw)
  if(res.error) throw Error(res.error)
  return res.result
@@ -77,6 +76,71 @@ function failure(e){
  if($('#dialog').open && $('.error')) $('.error').textContent=msg
  else toast(msg,'','',7000)
 }
+let ai={}, pending=null
+const summaryErrors=new Map()
+function clearSummaries(){
+ generated.clear()
+ summaryErrors.clear()
+ if(pending){
+  pending.cancelled=true
+  api('cancelSummary').catch(failure)
+ }
+}
+async function setUpAI(){
+ if(pending)return toast('Finish or cancel the current summary first.')
+ const options=await api('summarySettings',{legacy:state.prefs.model})
+ if(!options.saved)return
+ ai=options
+ clearSummaries()
+ if(mode==='ai'&&!ai.enabled)mode='abstract'
+ render(false)
+ toast(ai.enabled?'Settings saved. Choose AI summary on a paper.':'AI summaries turned off.')
+}
+function summaryText(result){
+ const lines=result.answer.split(/\n+/).map(line=>{
+  const [,heading,body]=line.trim().match(/^\**(Finding|Approach|Caveat|Relevance)\**\s*[:—–-]\**\s*(.*)$/i)||[]
+  return heading?'<p><strong>'+esc(heading)+'</strong> '+math(body)+'</p>':'<p>'+math(line)+'</p>'
+ }).join('')
+ return '<div class="summary math"><div class="mini">'+esc(result.source)+' · '+esc(result.model)+'</div>'+lines+
+   '<small>Check claims against the paper.</small></div>'
+}
+function refreshCard(id){
+ const p=filtered.find(p=>p.id===id)
+ const node=p&&$('[data-rank="'+p.rank+'"]')
+ if(node)repaint(node,p)
+}
+async function generateSummary(p,abstractOnly=false){
+ if(!ai.enabled)return setUpAI()
+ if(pending)return toast('Finish or cancel the current summary first.')
+ if(mode!=='ai'){
+  const y=$('[data-rank="'+p.rank+'"]')?.getBoundingClientRect().top
+  mode='ai'
+  render(false)
+  const node=$('[data-rank="'+p.rank+'"]')
+  if(node&&y!=null)$('#scroller').scrollTop+=node.getBoundingClientRect().top-y
+ }
+ expandedCards.delete(p.id)
+ if(generated.has(p.id)){
+  refreshCard(p.id)
+  return
+ }
+ const task={id:p.id,cancelled:false}
+ pending=task
+ summaryErrors.delete(p.id)
+ refreshCard(p.id)
+ try{
+  const paper=await api('summaryContext',{library,id:p.id,day:p.date})
+  if(task.cancelled)return
+  const result=await api('generate',{paper,abstractOnly,legacy:state.prefs.model})
+  if(!task.cancelled&&!result.cancelled)generated.set(p.id,result)
+ }catch(e){
+  if(!task.cancelled)summaryErrors.set(p.id,e.message||String(e))
+ }finally{
+  pending=null
+  refreshCard(p.id)
+ }
+}
+
 function matchesSubject(p,code){
  const choices=state.subjects[code]
  return p.categories.some(c=>choices.includes(c)||choices.includes(c.split('.')[0]))
@@ -93,7 +157,8 @@ function sidebar(){
     return `<button data-act="category" data-value="${esc(c)}" aria-pressed="${c===subject}" class="${c===subject?'current':''}" title="Filter by ${esc(c)}"><span class="dot" style="--dot:${colors(c)[0]}"></span>${esc(c)}<span class="count">${count}</span></button>`
   }).join('')}</div>`
  const p=state.profile
- $('#tools').innerHTML=`<button data-act="preferences">${icon('tuning')}Tune ranking</button>
+ $('#tools').innerHTML=`<button data-act="summarySettings">${icon('highlight')}AI summaries</button>
+ <button data-act="preferences">${icon('tuning')}Tune ranking</button>
  <button class="profile" data-act="profile" title="Research profile · ${esc(p.name)}"><span class="avatar">${initials(p.name)}</span><div><strong>${esc(p.name)}</strong><small>${p.works.length} publications</small></div>${icon('right')}</button>`
 }
 function findPapers(){
@@ -139,8 +204,9 @@ function header(){
  if(daily)controls=date+(state.days.length>1?smallbtn('older','Previous edition','left',idx>=state.days.length-1)+smallbtn('newer','Next edition','right',idx<=0):'')
  if(history)controls=`<button class="datepicker" data-act="catchup" title="Change submission dates (UTC)">${icon('calendar')}${rangeLabel(source)}${icon('down')}</button><span class="datehint optional">Submitted · UTC</span>`
  $('#controls').innerHTML=`<div class="datebox">${controls}</div>
- <div class="seg" aria-label="Display mode">${segment('abstract','Abstracts','abstract')}${segment('brief','Highlights','highlight')}${segment('compact','Compact list','compact','compact')}</div>`
+ <div class="seg" aria-label="Display mode">${segment('abstract','Abstracts','abstract')}${segment('ai','AI summaries','highlight')}${segment('brief','Excerpts','abstract','compact')}${segment('compact','Compact list','compact','compact')}</div>`
  let notice=''
+ if(mode==='ai')notice+=`<div class="notice info">${ai.enabled?`${esc(ai.label)} · ${ai.pdf?'Abstract + PDF excerpts':'Abstract only'}${ai.personalize?' · Personalized':''}. Choose AI summary on each paper.`:'Choose a provider to generate summaries on demand.'} <button data-act="summarySettings">${ai.enabled?'Settings':'Set up AI'}</button></div>`
  if((daily||history)&&source.warning)notice+=`<div class="notice">${esc(source.warning)} <button data-act="refresh">Try again</button></div>`
  if(daily&&state.day&&state.issueCategories.slice().sort().join()!=state.prefs.categories.slice().sort().join())notice+=`<div class="notice info">This edition used a different subject selection. <button data-act="refresh">Fetch latest</button></div>`
  if(subject)notice+=`<div class="notice info">Showing ${esc(subject)} papers, including cross-listings. <button data-act="clearSubject">Clear filter</button></div>`
@@ -172,8 +238,9 @@ function excerpt(text){
 function card(p){
  const m=state.marks[p.id]||{}, vote=m.vote, i=p.rank, cat=p.categories[0], [,bg,fg]=colors(cat), expanded=expandedCards.has(p.id)
  const show=authors.has(p.id), max=4, hidden=p.authors.length-max, compact=mode=='compact'&&!expanded, digest=mode=='brief'&&!expanded
- const answer=generated.get(p.id), showAI=answer&&!expanded&&mode!=='compact'
- const text=showAI?`<div class="summary math"><div class="mini">AI summary · ${esc(state.prefs.model)} · Verify against abstract</div>${math(answer)}</div>`:digest?brief(p):!compact?`<div class="math abstract ${expanded?'':'clipped'}">${math(expanded?p.abstract:excerpt(p.abstract))}</div>`:''
+ const answer=generated.get(p.id), showAI=answer&&!expanded&&mode==='ai'
+ const waiting=pending?.id===p.id, error=summaryErrors.get(p.id)
+ const text=showAI?summaryText(answer):digest?brief(p):!compact?`<div class="math abstract ${expanded?'':'clipped'}">${math(expanded?p.abstract:excerpt(p.abstract))}</div>`:''
  return `<article data-rank="${i}" class="card ${compact?'compact':''}">
   <div class="line"><div class="metadata">
    ${(library==='daily'||library==='catchup')?`<span class="num" aria-label="Rank ${i}">${pad(i)}</span>`:`<span>${daystr(p.date,{month:'short',day:'numeric'})}</span>`}
@@ -187,11 +254,13 @@ function card(p){
   <h2 class="math">${arxivLink(p)}</h2>
   <div class="authors">${esc((show?p.authors:p.authors.slice(0,max)).join(', '))}${hidden>0?`<button data-act="authors">${show?'Show fewer':'+'+hidden+' more'}</button>`:''}</div>
   ${text}
+  ${waiting?`<div class="ai-status" role="status">${icon('sync')} Summarizing… <button data-act="cancelSummary">Cancel</button></div>`:''}
+  ${error?`<div class="ai-error" role="alert">${esc(error)} ${ai.pdf?'<button data-act="abstractOnly">Try abstract only</button>':''} <button data-act="summarySettings">Settings</button></div>`:''}
   ${reasons.has(p.id)?why(p):''}
   <div class="foot">
-   <div class="left"><button class="readmore" ${!expanded&&!digest&&!compact&&!showAI&&excerpt(p.abstract)===p.abstract?'hidden':''} data-act="expand" aria-expanded="${expanded}">${expanded?(answer?'Back to AI summary':mode=='brief'?'Back to highlights':'Show less'):(digest||compact||showAI?'Full abstract':'Read more')}${icon(expanded?'up':'down')}</button>
+   <div class="left"><button class="readmore" ${!expanded&&!digest&&!compact&&!showAI&&excerpt(p.abstract)===p.abstract?'hidden':''} data-act="expand" aria-expanded="${expanded}">${expanded?(answer&&mode==='ai'?'Back to AI summary':mode=='brief'?'Back to excerpts':'Show less'):(digest||compact||showAI?'Full abstract':'Read more')}${icon(expanded?'up':'down')}</button>
     <a class="footlink" href="https://arxiv.org/pdf/${esc(p.id)}">PDF${icon('ext')}</a>
-    ${state.prefs.model?`<button data-act="summary">${icon('highlight')}${answer?'Clear AI':'AI summary'}</button>`:''}
+    <button data-act="${showAI?'clearAI':'summary'}" ${waiting?'disabled':''} title="${esc(ai.enabled?ai.label:'Choose a model to summarize papers')}">${icon('highlight')}${showAI?'Clear summary':answer?'Show summary':ai.enabled?'AI summary':'Set up AI'}</button>
     <button data-act="copy" aria-label="Copy arXiv link" title="Copy arXiv link">${icon('copy')}</button>
    </div>
    <div class="right"><button class="${vote===1?'chosen':''}" aria-pressed="${vote===1}" aria-label="Interesting" title="Interesting · rank similar papers higher" data-act="like">${icon('like')}<span>Interesting</span></button>
@@ -250,7 +319,10 @@ function resetFilters(){
 async function load(to=library, day=state?.day, reset=true){
  const token=++revision
  const response=await api('view',{library:to,day})
+ const options=response.profile?await api('summaryStatus',{key:response.key,legacy:response.prefs.model,scope:response.summaryScope}):{}
  if(token!==revision)return
+ if(state?.key!==response.key)clearSummaries()
+ ai=options
  if(reset)resetFilters()
  state=response
  library=to
@@ -365,7 +437,7 @@ async function preview(){
 async function selectResearcher(op,args){
  await api(op,args)
  $('#dialog').close()
- generated.clear()
+ clearSummaries()
  await load('daily','')
  if(!state.profile.categories.length&&!state.days.length)return subjects()
  if(op=='activate'||state.due)await sync()
@@ -380,9 +452,7 @@ function preferences(){
  ${textArea('authors','Authors to follow','Full name or surname, one per line',cfg.authors,'An author match boosts a paper within the subjects you follow.')}
  ${textArea('seeds','Reference papers','arXiv ID or paper URL, one per line',cfg.seeds.map(s=>s.id),'Up to 15 papers. Folio looks for similar titles and abstracts.')}
  ${cfg.seeds.map(work).join('')}
- <div class="formrow"><label for="model">AI summaries with Ollama</label>
- <div class="inline"><select id="model"><option value="">Off</option>${cfg.model?`<option selected>${esc(cfg.model)}</option>`:''}</select><button class="outlined" data-act="scan">Scan models</button></div>
- <div class="hint">Highlights always work offline. For optional AI summaries, run <a href="https://ollama.com/download/mac">Ollama</a> with a downloaded model and scan for it. Clicking AI summary sends the abstract, matched titles and priority topics to Ollama on this Mac.</div></div>
+ <div class="formrow"><button class="outlined" data-act="summarySettings">${icon('highlight')}AI summary settings…</button></div>
  <div class="note">Ratings guide the next refresh. Applying changes also reranks the current and latest editions. Archived editions and saved papers retain their earlier scores until reranked or saved again.</div>
  <p>Change subjects with the + next to Subjects in the sidebar.</p>`,
  `<button class="outlined" data-act="close">Cancel</button><button class="primary" data-act="apply">Apply &amp; rerank</button>`)
@@ -402,11 +472,11 @@ function chips(){
 async function configure(categoriesOnly){
  const lines=(s,sep=/\n/)=>$(s).value.split(sep).map(v=>v.trim()).filter(Boolean)
  const prefs=categoriesOnly?{...state.prefs,categories:staged,seeds:state.prefs.seeds.map(s=>s.id)}:{
-   authors:lines('#authors'),topics:lines('#topics',/[\n,]/),seeds:lines('#seeds'),half_life:Number($('#years').value),categories:state.prefs.categories,model:$('#model').value
+   authors:lines('#authors'),topics:lines('#topics',/[\n,]/),seeds:lines('#seeds'),half_life:Number($('#years').value),categories:state.prefs.categories
  }
  const result=await api('configure',{prefs,library,day:state.day})
  $('#dialog').close()
- generated.clear()
+ clearSummaries()
  await load(categoriesOnly?'daily':library,categoriesOnly?'':state.day)
  if(result.refresh||(!state.days.length&&library==='daily'))await sync()
  else toast(categoriesOnly?'Subjects saved.':'Ranking updated.')
@@ -483,21 +553,12 @@ async function action(act,b){
   case 'rerank':return withBusy(null,async()=>{
    await api('rerank',{library,day:state.day});await load(library,state.day);toast('Ranking updated.')
   })
-  case 'scan':return withBusy(b,async()=>{
-   const models=await api('models')
-   if(!models.length)throw Error('No downloaded text models found in Ollama.')
-   if($('#model'))$('#model').innerHTML='<option value="">Off</option>'+models.map(m=>`<option ${m===state.prefs.model?'selected':''}>${esc(m)}</option>`).join('')
-  })
-  case 'summary':return withBusy(b,async()=>{
-   if(generated.has(p.id))generated.delete(p.id)
-   else{
-    const result=await api('summary',{library,id:p.id,day:p.date})
-    generated.set(p.id,result.answer)
-    if(mode==='compact'){mode='abstract';render(false)}
-   }
-   expandedCards.delete(p.id)
-   if(node.isConnected){header();repaint(node,p)}
-  })
+  case 'summarySettings':return setUpAI()
+  case 'summary':case 'abstractOnly':return generateSummary(p,act==='abstractOnly')
+  case 'clearAI':generated.delete(p.id);return repaint(node,p)
+  case 'cancelSummary':
+   if(pending){pending.cancelled=true;await api('cancelSummary')}
+   return
  }
 }
 window.shortcut=act=>{if(!$('#dialog').open)action(act).catch(failure)}

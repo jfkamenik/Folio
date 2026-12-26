@@ -5,6 +5,7 @@ import AppKit
 final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
+    private let summaries = SummaryBridge()
     private let worker = DispatchQueue(label: "org.folio.worker", qos: .userInitiated)
     private var catchupProcess: Process?
     private var cancelling = false
@@ -76,6 +77,7 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
         app.addItem(item("About Folio", #selector(NSApp.orderFrontStandardAboutPanel(_:))))
         app.addItem(.separator())
         app.addItem(item("Preferences…", #selector(preferences), ","))
+        app.addItem(item("AI Summaries…", #selector(summarySettings)))
         app.addItem(.separator())
         scheduleItem = item("Daily Refresh", #selector(toggleRefresh))
         updateScheduleItem()
@@ -183,6 +185,7 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
         web.evaluateJavaScript("window.shortcut?.('\(action)')")
     }
     @objc func preferences() { send("preferences") }
+    @objc func summarySettings() { send("summarySettings") }
     @objc func showFeed() { send("daily") }
     @objc func catchUp() { send("catchup") }
     @objc func saved() { send("saved") }
@@ -211,6 +214,7 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
             replyHandler(nil,"Invalid request.")
             return
         }
+        if summaries.handle(request, window: window, reply: replyHandler) { return }
         if request["op"] as? String=="copy", let text=request["text"] as? String {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text,forType:.string)
