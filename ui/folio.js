@@ -56,6 +56,8 @@ const arxivLink=p=>/^(\d{4}\.\d{4,5}|[a-z-]+\/\d{7})$/.test(p.id)?`<a href="http
 const work=p=>`<div class="work"><span>${esc(p.date.slice(0,4))}</span><span class="math">${arxivLink(p)}</span></div>`
 const smallbtn=(act,label,img,disabled=false)=>`<button data-act="${act}" title="${label}" aria-label="${label}" class="tiny" ${disabled?'disabled':''}>${icon(img)}</button>`
 const batchSize=12
+const linux=navigator.platform.startsWith('Linux')
+if(linux)$('#searchBox kbd').textContent='Ctrl F'
 let state, library='daily', subject='', mode='abstract', shown=0, filter='', filtered=[], cursor=-1, loading=false, changing=false, staged=[], toastTimer, revision=0
 const expandedCards=new Set(), authors=new Set(), reasons=new Set(), generated=new Map()
 async function api(op,args={}){
@@ -193,7 +195,7 @@ function header(){
  const titles={daily:'Daily feed',catchup:'Catch up',saved:'Saved papers',feedback:'Feedback'}
  $('#heading').innerHTML=`<h1>${titles[library]}</h1>
    <p>${count}${daily||history?' ranked by relevance':''}${time&&(daily||history)?`<span class="optional" title="${esc(check.toLocaleString())}"> &nbsp;·&nbsp; Checked ${esc(time)}</span>`:''}</p>`
- const refreshTitle=history?'Refresh catch-up range (⌘R)':'Refresh arXiv (⌘R)'
+ const refreshTitle=(history?'Refresh catch-up range':'Refresh arXiv')+(linux?' (Ctrl+R)':' (⌘R)')
  $('#refresh').title=refreshTitle
  $('#refresh').setAttribute('aria-label',refreshTitle)
  const date=state.days.length?`<label class="datepicker">${icon('calendar')}${daystr(state.day)}${state.days.length>1?icon('down'):''}<select aria-label="Edition date" id="edition" ${state.days.length<2?'disabled':''}>${state.days.map(d=>`<option value="${d}" ${d==state.day?'selected':''}>${daystr(d)}</option>`).join('')}</select></label>`:'Latest edition'
@@ -424,7 +426,7 @@ function profileHead(p){
 function profile(){
  const p=state.profile
  const selector=state.researchers.length>1?`<div class="formrow"><label for="researcher">Active researcher</label><select id="researcher">${state.researchers.map(r=>`<option value="${r.key}" ${r.key==state.key?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div>`:''
- const update=p?`<div class="formrow">${profileHead(p)}<p>Enable the 07:15 daily refresh in the Folio menu. Folio checks for new publications weekly during refresh. Your ratings and saved papers stay on this Mac.</p></div>`:''
+ const update=p?`<div class="formrow">${profileHead(p)}<p>Enable the 07:15 daily refresh in the Folio menu. Folio checks for new publications weekly during refresh. Your ratings and saved papers stay on this computer.</p></div>`:''
  modal(p?'Research profile':'Set up Folio',
  `${update}${selector}<div class="formrow"><label for="source">${p?'Update or add a researcher':'Researcher'}</label><div class="inline"><input id="source" placeholder="Google Scholar or arXiv profile URL" autocomplete="off" spellcheck="false" value="${esc(p?.source)}"><button data-act="preview" class="outlined">Preview</button></div><div class="hint">Use a public Google Scholar profile, an arXiv /a/ link or a full name. Check the publication list before importing.</div></div>
  ${p?`<div class="formrow"><h3>Publications used for ranking</h3>${p.works.map(work).join('')}</div>`:''}`)

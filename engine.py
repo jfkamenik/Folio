@@ -18,7 +18,16 @@ import feeds
 import profiles
 import ranking
 
-HOME = Path(os.environ.get("FOLIO_HOME") or Path.home() / "Library/Application Support/Folio")
+def library_path():
+    if os.environ.get("FOLIO_HOME"):
+        return Path(os.environ["FOLIO_HOME"])
+    if sys.platform.startswith("linux"):
+        data = Path(os.environ.get("XDG_DATA_HOME", ""))
+        return (data if data.is_absolute() else Path.home() / ".local/share") / "folio"
+    return Path.home() / "Library/Application Support/Folio"
+
+
+HOME = library_path()
 DEFAULT_CATEGORIES = ["hep-ph", "hep-ex", "hep-th", "astro-ph.CO", "astro-ph.HE", "hep-lat", "nucl-th"]
 TARGET = dt.time(7, 15)
 MAX_ISSUES = 45

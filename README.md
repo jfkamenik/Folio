@@ -1,10 +1,10 @@
 # Folio
 
-**A personalized daily arXiv reader for Mac and iPhone.** Folio ranks new papers using your publication history, gives recent work more weight, and lets you steer the next edition with a few clicks. Select any score to see which terms or papers influenced the recommendation.
+**A personalized daily arXiv reader for Mac, Linux and iPhone.** Folio ranks new papers using your publication history, gives recent work more weight, and lets you steer the next edition with a few clicks. Select any score to see which terms or papers influenced the recommendation.
 
-**[Download Folio 1.2 for Mac (.pkg)](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg)** · [Release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2) · [Run on iPhone](ios/README.md) · [Build from source](#build-from-source)
+**[Download Folio 1.2 for Mac (.pkg)](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg)** · [Release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2) · [Linux preview](linux/README.md) · [Run on iPhone](ios/README.md) · [Build from source](#build-from-source)
 
-**New in 1.2** · Request an [AI summary](#optional-ai-summaries) of a paper’s findings, methods and limitations. Use OpenAI or a compatible provider on Mac and iPhone, or run Ollama locally on Mac.
+**[Linux preview](linux/README.md)** · The main branch includes a GTK desktop app, a Debian package builder and a portable archive. The published 1.2 release covers Mac and iPhone.
 
 ![Folio showing three ranked papers, subject filters and abstract previews](Folio-preview.png)
 
@@ -27,11 +27,15 @@ To check the download before installing, save the [SHA-256 checksum](https://git
 cd ~/Downloads && shasum -a 256 -c Folio-1.2-macOS-universal.pkg.sha256
 ```
 
+## Run on Linux
+
+See the [Linux installation guide](linux/README.md) for Ubuntu 24.04 dependencies, the per-user installer and the optional 07:15 systemd timer. From a checkout with the dependencies installed, run `/usr/bin/python3 -I -B linux/folio.py` or build both Linux packages with `python3 linux/build.py` on Ubuntu. The Linux reader shares the Mac feed, ranking and keyboard navigation. Use Ctrl in place of ⌘. Choose **AI summaries** in the sidebar for OpenAI, compatible endpoints or a local Ollama model.
+
 ## Run on iPhone
 
 Download the [Folio 1.2 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.2.zip). Unzip it and open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) in Xcode 16 or newer. Choose a simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [iPhone guide](ios/README.md) for setup, gestures and testing. There is no App Store or TestFlight build.
 
-The standalone SwiftUI app supports profile previews, subject selection, ranking, continuous scrolling, Catch up, bookmarks, feedback and offline reading. It checks for a daily edition when opened or brought to the foreground. Each device keeps its own library and calculates scores locally. The phone italicizes single-letter math variables and keeps more complex equations in TeX. Ollama summaries are available only on Mac.
+The standalone SwiftUI app supports profile previews, subject selection, ranking, continuous scrolling, Catch up, bookmarks, feedback and offline reading. It checks for a daily edition when opened or brought to the foreground. Each device keeps its own library and calculates scores locally. The phone italicizes single-letter math variables and keeps more complex equations in TeX. Local Ollama summaries are available on Mac and Linux.
 
 ## Get your first recommendations on Mac
 
@@ -83,6 +87,8 @@ Folio builds sparse TF-IDF vectors of words and two-word phrases with extra weig
 [IArxiv’s published description](https://ai-sunrise.com/projects/iarxiv/) describes topic models and learning from readership. Folio uses explicit feedback and keeps the model local. [ArXivDigest](https://arxiv.org/abs/2009.11576) also motivated showing the reason for a match. A local experiment in `test_ranking.py` hid later small-team works and measured how highly they ranked against 185 daily papers. Five overlapping time splits yielded mean average precision of 0.656 with two-year weighting and 0.657 without age decay. Authorship is a proxy for interest. This experiment provides no evidence of an advantage over IArxiv. The most useful evaluation will come from your own ratings.
 
 ## Optional AI summaries
+
+For Linux, see [Linux AI summaries and keyring setup](linux/README.md#ai-summaries). The following instructions cover Mac and iPhone.
 
 Folio generates a summary only when you request one. Reading and ranking work with AI turned off.
 

@@ -1,0 +1,95 @@
+"""Build the portable desktop tree and, where dpkg-deb is installed, an all-architecture .deb."""
+import hashlib
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import tarfile
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "dist"
+ID = "org.folio.ArxivReader"
+VERSION = plistlib.loads((ROOT / "Info.plist").read_bytes())["CFBundleShortVersionString"]
+# Keep development snapshots separate from versioned GitHub releases.
+LABEL = f"Folio-{VERSION}-linux-preview"
+UNITS = ("folio-arxiv.service", "folio-arxiv.timer")
+DESKTOP = (ID + ".desktop", ID + ".svg")
+CONTROL = f"""Package: folio-arxiv
+Version: {VERSION}+linux1
+Architecture: all
+Maintainer: Folio <10244016+jfkamenik@users.noreply.github.com>
+Section: science
+Priority: optional
+Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1 (>= 2.40), gir1.2-secret-1, ca-certificates, poppler-utils
+Recommends: fonts-cantarell, default-dbus-session-bus
+Homepage: https://github.com/jfkamenik/Folio
+Description: Personal arXiv reader for researchers
+ Rank new papers, review recent submissions, save papers and optionally
+ generate summaries using a local or hosted language model.
+"""
+
+
+def stage(folder):
+    # Only package explicit runtime files. Never copy a checkout or user state wholesale.
+    (folder / "linux").mkdir(parents=True)
+    for name in ("engine.py", "feeds.py", "profiles.py", "ranking.py"):
+        shutil.copyfile(ROOT / name, folder / name)
+    for name in ("folio.py", "summaries.py", "settings.py", *DESKTOP, *UNITS):
+        shutil.copyfile(ROOT / "linux" / name, folder / "linux" / name)
+    for name in ("folio-arxiv", "install.sh"):
+        shutil.copyfile(ROOT / "linux" / name, folder / name)
+        (folder / name).chmod(0o755)
+    for name in ("linux/README.md", "linux/Feed.png", "ui/index.html", "ui/folio.js", "ui/folio.css",
+                 "ui/katex/LICENSE", "ui/katex/katex.min.js", "ui/katex/katex.min.css",
+                 "ui/katex/fonts/KaTeX_*.woff2"):
+        paths = list(ROOT.glob(name))
+        if not paths:
+            raise FileNotFoundError(name)
+        for path in paths:
+            dest = folder / path.relative_to(ROOT)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, dest)
+
+
+def debian(tree, app, output):
+    binary = tree / "usr/bin/folio-arxiv"
+    binary.parent.mkdir(parents=True)
+    binary.symlink_to("../share/folio-arxiv/folio-arxiv")
+    (app / "install.sh").unlink()
+    for name, folder in [(DESKTOP[0], "share/applications"), (DESKTOP[1], "share/icons/hicolor/scalable/apps"),
+                         *((name, "lib/systemd/user") for name in UNITS)]:
+        dest = tree / "usr" / folder
+        dest.mkdir(parents=True, exist_ok=True)
+        (app / "linux" / name).rename(dest / name)
+    (tree / "DEBIAN").mkdir()
+    (tree / "DEBIAN/control").write_text(CONTROL)
+    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", tree, output], check=True)
+
+
+def publish_local(path):
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    shutil.copyfile(path, OUT / path.name)
+    (OUT / (path.name + ".sha256")).write_text(f"{digest}  {path.name}\n")
+    print(digest, path.name)
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        tree = tmp / "package"
+        app = tree / "usr/share/folio-arxiv"
+        stage(app)
+        archive = tmp / (LABEL + ".tar.gz")
+        with tarfile.open(archive, "w:gz") as tar:
+            tar.add(app, arcname="folio-arxiv")
+        publish_local(archive)
+        if shutil.which("dpkg-deb"):
+            output = tmp / (LABEL + "_all.deb")
+            debian(tree, app, output)
+            publish_local(output)
+
+
+if __name__ == "__main__":
+    main()

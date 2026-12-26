@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a new Folio edition each morning
+
+[Timer]
+OnCalendar=*-*-* 07,08,10:15:00
+OnStartupSec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

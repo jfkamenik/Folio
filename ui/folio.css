@@ -1,7 +1,7 @@
 :root {
   --ink:#1d2336; --muted:#667084; --tint:#524abb; --rule:#e4e6ed; --lav:#eeedff;
   --gutter:clamp(23px,3.8vw,60px); --side:218px;
-  font:14px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+  font:14px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Cantarell,system-ui,sans-serif;
   color:var(--ink); background:#f7f8fb; -webkit-font-smoothing:antialiased;
   user-select:none; -webkit-user-select:none;
 }
@@ -19,7 +19,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 svg.icon {width:17px;height:17px;flex-shrink:0;display:block;stroke-width:1.75;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
 h1,h2,h3,p {margin:0}
 aside {position:relative;display:flex;flex-direction:column;background:linear-gradient(178deg,#222642,#20233f 45%,#202441);color:#e4e6fc;overflow:hidden;padding:0 15px}
-.brand {display:flex;align-items:center;gap:10px;font:650 26px -apple-system;letter-spacing:-.9px;padding:25px 12px 24px;color:white}
+.brand {display:flex;align-items:center;gap:10px;font-size:26px;font-weight:650;letter-spacing:-.9px;padding:25px 12px 24px;color:white}
 .brand svg {width:31px;height:31px}
 nav {display:grid;gap:4px}
 aside button {width:100%;height:39px;justify-content:flex-start;gap:12px;padding:0 13px;color:#c7cbe3;font-weight:480;font-size:14px;border-radius:9px}
@@ -63,7 +63,7 @@ h1 {letter-spacing:-.95px;font-size:30px;font-weight:665;line-height:1.16}
 #searchBox input {width:100%;min-width:0;outline:none;border:none;background:none;color:var(--ink);padding:0;-webkit-appearance:none;appearance:none}
 #searchBox:focus-within {box-shadow:0 0 0 3px #6861ba20;border-color:#938ce1}
 #searchBox input::placeholder {color:#777f92}
-kbd {font:500 11px -apple-system;white-space:nowrap;color:#8d92a4}
+kbd {font:500 11px -apple-system,Cantarell,system-ui,sans-serif;white-space:nowrap;color:#8d92a4}
 input:not(:placeholder-shown)+kbd {display:none}
 .square {width:36px}
 .square:hover,.outlined:hover {border-color:#b4b1d5}
@@ -184,7 +184,7 @@ dialog {width:min(590px,90vw);border:0;border-radius:18px;padding:0;box-shadow:0
 dialog::backdrop {background:#181b37a0;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #modal {display:flex;flex-direction:column;max-height:88vh}
 .modalhead,.modalfoot {padding:19px 25px;border-bottom:1px solid var(--rule);gap:10px}
-.modalhead h2 {font:630 21px -apple-system;letter-spacing:-.5px}
+.modalhead h2 {font-family:inherit;font-size:21px;font-weight:630;letter-spacing:-.5px}
 .modalbody {padding:22px 25px;overflow:auto;min-height:0;line-height:1.5;font-size:14px}
 .modalfoot {border-bottom:none;border-top:1px solid var(--rule);justify-content:flex-end;min-height:72px}
 .modalfoot .error {margin-right:auto;overflow:auto;max-height:60px;font-size:12px;color:#b03b43}

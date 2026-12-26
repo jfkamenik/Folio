@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+root=$(dirname "$(readlink -f "$0")")
+if [ "${1:-}" = --morning ]; then
+    exec /usr/bin/python3 -I -B "$root/engine.py" morning
+fi
+exec /usr/bin/python3 -I -B "$root/linux/folio.py" "$@"

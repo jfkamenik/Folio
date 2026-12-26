@@ -1,0 +1,8 @@
+[Unit]
+Description=Update the Folio arXiv library
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/folio-arxiv --morning
+UMask=0077
+NoNewPrivileges=true

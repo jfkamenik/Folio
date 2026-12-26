@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Folio
+GenericName=arXiv reader
+Comment=Explore new papers ranked for your research
+Exec=folio-arxiv
+Icon=org.folio.ArxivReader
+Terminal=false
+Categories=Science;
+Keywords=arXiv;research;papers;preprints;
+StartupNotify=true
+StartupWMClass=org.folio.ArxivReader
