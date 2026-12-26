@@ -92,7 +92,7 @@ private actor PDFReader {
         try Task.checkCancellation()
         next = .now + .milliseconds(3100)
         var request = URLRequest(url: url, timeoutInterval: 45)
-        request.setValue("Folio/1.1 (Mac arXiv reader)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Folio/1.2 (Mac arXiv reader)", forHTTPHeaderField: "User-Agent")
         let (data, status) = try await SummaryClient.fetch(request)
         guard status == 200 else { throw SummaryError("PDF unavailable.") }
         return data

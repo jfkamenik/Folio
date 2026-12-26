@@ -2,9 +2,9 @@
 
 **A personalized daily arXiv reader for Mac and iPhone.** Folio ranks new papers using your publication history, gives recent work more weight, and lets you steer the next edition with a few clicks. Select any score to see which terms or papers influenced the recommendation.
 
-**[Download Folio 1.1 for Mac (.pkg)](https://github.com/jfkamenik/Folio/releases/download/v1.1/Folio-1.1-macOS-universal.pkg)** · [Release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.1) · [Run on iPhone](ios/README.md) · [Build from source](#build-from-source)
+**[Download Folio 1.2 for Mac (.pkg)](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg)** · [Release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2) · [Run on iPhone](ios/README.md) · [Build from source](#build-from-source)
 
-**On the main branch** · [AI summaries](#optional-ai-summaries) can use PDF excerpts and a provider you choose. To try them, [build the Mac preview](#build-from-source) or open the current iPhone project in Xcode.
+**New in 1.2** · Request an [AI summary](#optional-ai-summaries) of a paper’s findings, methods and limitations. Use OpenAI or a compatible provider on Mac and iPhone, or run Ollama locally on Mac.
 
 ![Folio showing three ranked papers, subject filters and abstract previews](Folio-preview.png)
 
@@ -16,20 +16,20 @@ The Mac build is a universal app for **macOS 14 Sonoma or later**, on Apple sili
 
 The installer is unsigned and the app is ad hoc signed. Neither is notarized by Apple. If macOS blocks the download, review [Apple’s guidance](https://support.apple.com/en-us/102445) before deciding whether to open it.
 
-1. [Download the Mac installer](https://github.com/jfkamenik/Folio/releases/download/v1.1/Folio-1.1-macOS-universal.pkg). Quit Folio before updating.
+1. [Download the Mac installer](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg). Quit Folio before updating.
 2. Double-click the **.pkg** and follow Installer. It installs **Folio.app** in your home Applications folder (`~/Applications/Folio.app`). Your library and existing schedule stay in place.
 3. In Finder press **⇧⌘H**, open **Applications**, then open **Folio**.
 4. To refresh automatically, choose **Folio → Enable Daily Refresh at 07:15** in the macOS menu bar. Disable it from the same menu. Manual refresh works without the background job.
 
-To check the download before installing, save the [SHA-256 checksum](https://github.com/jfkamenik/Folio/releases/download/v1.1/Folio-1.1-macOS-universal.pkg.sha256) alongside the installer in Downloads. Run the following in Terminal and look for `OK`.
+To check the download before installing, save the [SHA-256 checksum](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg.sha256) alongside the installer in Downloads. Run the following in Terminal and look for `OK`.
 
 ```sh
-cd ~/Downloads && shasum -a 256 -c Folio-1.1-macOS-universal.pkg.sha256
+cd ~/Downloads && shasum -a 256 -c Folio-1.2-macOS-universal.pkg.sha256
 ```
 
 ## Run on iPhone
 
-Download the [current source with AI summaries](https://github.com/jfkamenik/Folio/archive/refs/heads/main.zip) or the [Folio 1.1 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.1.zip). Unzip it and open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) in Xcode 16 or newer. Choose a simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [iPhone guide](ios/README.md) for setup, gestures and testing. There is no App Store or TestFlight build.
+Download the [Folio 1.2 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.2.zip). Unzip it and open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) in Xcode 16 or newer. Choose a simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [iPhone guide](ios/README.md) for setup, gestures and testing. There is no App Store or TestFlight build.
 
 The standalone SwiftUI app supports profile previews, subject selection, ranking, continuous scrolling, Catch up, bookmarks, feedback and offline reading. It checks for a daily edition when opened or brought to the foreground. Each device keeps its own library and calculates scores locally. The phone italicizes single-letter math variables and keeps more complex equations in TeX. Ollama summaries are available only on Mac.
 
@@ -84,7 +84,7 @@ Folio builds sparse TF-IDF vectors of words and two-word phrases with extra weig
 
 ## Optional AI summaries
 
-The current source adds on-demand summaries on Mac and iPhone. The published 1.1 Mac build supports the earlier Ollama option. Reading and ranking work with AI turned off.
+Folio generates a summary only when you request one. Reading and ranking work with AI turned off.
 
 1. On Mac choose **Folio → AI Summaries…** or click **AI summaries** in the sidebar. On iPhone open **Tune feed → AI summaries**, or tap **Set up AI summaries** on a paper.
 2. Choose a provider from the table below. Enter your own model ID and key if required. **Test connection** sends a short test prompt with no paper or research details. Providers may charge for tests and summaries.
