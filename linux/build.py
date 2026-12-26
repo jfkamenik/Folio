@@ -1,5 +1,7 @@
 """Build the portable desktop tree and, where dpkg-deb is installed, an all-architecture .deb."""
+import gzip
 import hashlib
+import os
 from pathlib import Path
 import plistlib
 import shutil
@@ -74,7 +76,26 @@ def publish_local(path):
     print(digest, path.name)
 
 
+def build_time():
+    if "SOURCE_DATE_EPOCH" in os.environ:
+        return int(os.environ["SOURCE_DATE_EPOCH"])
+    if (ROOT / ".git").exists() and shutil.which("git"):
+        return int(subprocess.check_output(["git", "log", "-1", "--format=%ct"], cwd=ROOT))
+    return int((ROOT / "Info.plist").stat().st_mtime)
+
+
 def main():
+    # Local and CI builds should not expose the builder's login, group or umask.
+    os.umask(0o022)
+    epoch = build_time()
+    os.environ["SOURCE_DATE_EPOCH"] = str(epoch)
+
+    def metadata(entry):
+        entry.uid = entry.gid = 0
+        entry.uname = entry.gname = "root"
+        entry.mtime = epoch
+        return entry
+
     OUT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -82,8 +103,9 @@ def main():
         app = tree / "usr/share/folio-arxiv"
         stage(app)
         archive = tmp / (LABEL + ".tar.gz")
-        with tarfile.open(archive, "w:gz") as tar:
-            tar.add(app, arcname="folio-arxiv")
+        with gzip.GzipFile(archive, "wb", mtime=epoch) as stream:
+            with tarfile.open(fileobj=stream, mode="w") as tar:
+                tar.add(app, arcname="folio-arxiv", filter=metadata)
         publish_local(archive)
         if shutil.which("dpkg-deb"):
             output = tmp / (LABEL + "_all.deb")

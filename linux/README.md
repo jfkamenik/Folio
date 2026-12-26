@@ -8,6 +8,8 @@ Folio opens in a native GTK window and uses WebKitGTK for the reader. Linux and 
 
 The Linux preview targets **Ubuntu 24.04** and compatible desktops with Python 3.9+, GTK 3 and WebKitGTK 4.1 (WebKit 2.40 or newer). The package uses the system Python and native libraries, so the same files work on arm64 and x86-64. Choose one installation method. Close Folio before updating and use the same method for subsequent installs.
 
+To get a prebuilt preview, sign in to GitHub and open [Linux desktop builds](https://github.com/jfkamenik/Folio/actions/workflows/linux.yml). Choose the most recent successful push to `main` and download **Folio-Linux** under **Artifacts**. Unzip it to find both packages and their SHA-256 files. Previews expire after 30 days. You can also build from the public source below.
+
 ### Ubuntu and Debian package
 
 In the directory containing the preview and its checksum, run

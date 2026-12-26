@@ -15,6 +15,7 @@ app="$work/deb/usr/share/folio-arxiv"
 desktop-file-validate "$work/deb/usr/share/applications/org.folio.ArxivReader.desktop"
 test "$(dpkg-deb --field "dist/${version}_all.deb" Architecture)" = all
 test -z "$(find "$work" \( -name API.txt -o -name '*.sqlite' -o -name '*.pyc' \) -print)"
+test -z "$(find "$work/deb/usr" "$work/folio-arxiv" -type f -perm /022 -print)"
 diff -r "$work/folio-arxiv/ui" "$app/ui"
 export HOME="$work/test home"
 mkdir -p "$HOME"

@@ -4,7 +4,7 @@
 
 **[Download Folio 1.2 for Mac (.pkg)](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg)** · [Release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2) · [Linux preview](linux/README.md) · [Run on iPhone](ios/README.md) · [Build from source](#build-from-source)
 
-**[Linux preview](linux/README.md)** · The main branch includes a GTK desktop app, a Debian package builder and a portable archive. The published 1.2 release covers Mac and iPhone.
+**[Linux preview builds](https://github.com/jfkamenik/Folio/actions/workflows/linux.yml)** · Download the **Folio-Linux** artifact from a successful run on `main` for the Debian package and portable archive. The published 1.2 release covers Mac and iPhone.
 
 ![Folio showing three ranked papers, subject filters and abstract previews](Folio-preview.png)
 
