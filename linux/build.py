@@ -1,9 +1,9 @@
-"""Build the portable desktop tree and, where dpkg-deb is installed, an all-architecture .deb."""
+"""Build Linux previews by default. Use --release for versioned distribution files."""
+import argparse
 import gzip
 import hashlib
 import os
 from pathlib import Path
-import plistlib
 import shutil
 import subprocess
 import tarfile
@@ -12,13 +12,12 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist"
 ID = "org.folio.ArxivReader"
-VERSION = plistlib.loads((ROOT / "Info.plist").read_bytes())["CFBundleShortVersionString"]
-# Keep development snapshots separate from versioned GitHub releases.
-LABEL = f"Folio-{VERSION}-linux-preview"
+VERSION = "1.2.1"
+LABEL = f"Folio-{VERSION}-linux"
 UNITS = ("folio-arxiv.service", "folio-arxiv.timer")
 DESKTOP = (ID + ".desktop", ID + ".svg")
-CONTROL = f"""Package: folio-arxiv
-Version: {VERSION}+linux1
+CONTROL = """Package: folio-arxiv
+Version: {version}
 Architecture: all
 Maintainer: Folio <10244016+jfkamenik@users.noreply.github.com>
 Section: science
@@ -54,7 +53,7 @@ def stage(folder):
             shutil.copyfile(path, dest)
 
 
-def debian(tree, app, output):
+def debian(tree, app, output, version):
     binary = tree / "usr/bin/folio-arxiv"
     binary.parent.mkdir(parents=True)
     binary.symlink_to("../share/folio-arxiv/folio-arxiv")
@@ -65,14 +64,14 @@ def debian(tree, app, output):
         dest.mkdir(parents=True, exist_ok=True)
         (app / "linux" / name).rename(dest / name)
     (tree / "DEBIAN").mkdir()
-    (tree / "DEBIAN/control").write_text(CONTROL)
+    (tree / "DEBIAN/control").write_text(CONTROL.format(version=version))
     subprocess.run(["dpkg-deb", "--root-owner-group", "--build", tree, output], check=True)
 
 
-def publish_local(path):
+def publish_local(path, out):
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    shutil.copyfile(path, OUT / path.name)
-    (OUT / (path.name + ".sha256")).write_text(f"{digest}  {path.name}\n")
+    shutil.copyfile(path, out / path.name)
+    (out / (path.name + ".sha256")).write_text(f"{digest}  {path.name}\n")
     print(digest, path.name)
 
 
@@ -81,14 +80,21 @@ def build_time():
         return int(os.environ["SOURCE_DATE_EPOCH"])
     if (ROOT / ".git").exists() and shutil.which("git"):
         return int(subprocess.check_output(["git", "log", "-1", "--format=%ct"], cwd=ROOT))
-    return int((ROOT / "Info.plist").stat().st_mtime)
+    return int(Path(__file__).stat().st_mtime)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release", action="store_true", help="Build stable packages for this Linux version")
+    parser.add_argument("--output", type=Path, default=OUT, help="Output directory (default: dist)")
+    args = parser.parse_args()
     # Local and CI builds should not expose the builder's login, group or umask.
     os.umask(0o022)
     epoch = build_time()
     os.environ["SOURCE_DATE_EPOCH"] = str(epoch)
+    label = LABEL if args.release else LABEL + "-preview"
+    # Debian sorts '~' before the stable version, even on the same commit.
+    version = VERSION if args.release else f"{VERSION}~preview.{epoch}"
 
     def metadata(entry):
         entry.uid = entry.gid = 0
@@ -96,21 +102,21 @@ def main():
         entry.mtime = epoch
         return entry
 
-    OUT.mkdir(exist_ok=True)
+    args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         tree = tmp / "package"
         app = tree / "usr/share/folio-arxiv"
         stage(app)
-        archive = tmp / (LABEL + ".tar.gz")
-        with gzip.GzipFile(archive, "wb", mtime=epoch) as stream:
+        archive = tmp / (label + ".tar.gz")
+        with archive.open("wb") as file, gzip.GzipFile("", "wb", fileobj=file, mtime=epoch) as stream:
             with tarfile.open(fileobj=stream, mode="w") as tar:
                 tar.add(app, arcname="folio-arxiv", filter=metadata)
-        publish_local(archive)
+        publish_local(archive, args.output)
         if shutil.which("dpkg-deb"):
-            output = tmp / (LABEL + "_all.deb")
-            debian(tree, app, output)
-            publish_local(output)
+            output = tmp / (label + "_all.deb")
+            debian(tree, app, output, version)
+            publish_local(output, args.output)
 
 
 if __name__ == "__main__":

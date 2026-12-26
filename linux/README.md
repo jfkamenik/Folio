@@ -6,23 +6,23 @@ Folio opens in a native GTK window and uses WebKitGTK for the reader. Linux and 
 
 ## Install
 
-The Linux preview targets **Ubuntu 24.04** and compatible desktops with Python 3.9+, GTK 3 and WebKitGTK 4.1 (WebKit 2.40 or newer). The package uses the system Python and native libraries, so the same files work on arm64 and x86-64. Choose one installation method. Close Folio before updating and use the same method for subsequent installs.
-
-To get a prebuilt preview, sign in to GitHub and open [Linux desktop builds](https://github.com/jfkamenik/Folio/actions/workflows/linux.yml). Choose the most recent successful push to `main` and download **Folio-Linux** under **Artifacts**. Unzip it to find both packages and their SHA-256 files. Previews expire after 30 days. You can also build from the public source below.
+Folio 1.2.1 for Linux targets **Ubuntu 24.04** and compatible desktops with Python 3.9+, GTK 3 and WebKitGTK 4.1 (WebKit 2.40 or newer). The package uses the system Python and native libraries, so the same files work on arm64 and x86-64. Choose one installation method. Close Folio before updating and use the same method for subsequent installs.
 
 ### Ubuntu and Debian package
 
-In the directory containing the preview and its checksum, run
+Download the [Debian package](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb) and its [SHA-256 checksum](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb.sha256) into the same folder. In that folder, run the following commands. The first command should report `OK` before you install.
 
 ```sh
-sha256sum -c Folio-1.2-linux-preview_all.deb.sha256
-sudo apt install ./Folio-1.2-linux-preview_all.deb
+sha256sum -c Folio-1.2.1-linux_all.deb.sha256
+sudo apt install ./Folio-1.2.1-linux_all.deb
 folio-arxiv
 ```
 
 Open **Folio** from the desktop application menu on subsequent launches. If the daily timer is unavailable immediately after installation, run `systemctl --user daemon-reload` and reopen the menu.
 
-### Portable archive or source checkout
+### Portable archive
+
+Download the [portable archive](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux.tar.gz) and its [SHA-256 checksum](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux.tar.gz.sha256) into the same folder.
 
 For Ubuntu 24.04, install the runtime dependencies once.
 
@@ -33,17 +33,21 @@ sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 \
 
 Other distributions need the corresponding Python GObject bindings, GTK 3, JavaScriptCore and WebKitGTK 4.1 introspection files, libsecret bindings, CA certificates and Poppler tools. Use a graphical session with D-Bus. API key storage needs a desktop Secret Service such as GNOME Keyring.
 
-To start from a [source download](https://github.com/jfkamenik/Folio/archive/refs/heads/main.zip), unzip it, open a terminal in the project folder and run `/usr/bin/python3 -I -B linux/folio.py`. To create the portable archive from that same directory, run `python3 linux/build.py` and then `cd dist`. On systems with `dpkg-deb`, the build also creates the Debian package.
-
 To run the archive directly, use the following commands in its download or build directory.
 
 ```sh
-sha256sum -c Folio-1.2-linux-preview.tar.gz.sha256
-tar -xzf Folio-1.2-linux-preview.tar.gz
+sha256sum -c Folio-1.2.1-linux.tar.gz.sha256
+tar -xzf Folio-1.2.1-linux.tar.gz
 ./folio-arxiv/folio-arxiv
 ```
 
 For a per-user install with a desktop entry and optional morning refresh, run `./folio-arxiv/install.sh` from the directory where you unpacked the archive. This installs under `~/.local` without administrator privileges. Start it with `~/.local/bin/folio-arxiv` or from your application menu.
+
+### Build from source
+
+Download the [1.2.1 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.2.1.zip) and install the dependencies listed above. From the extracted project directory, run `/usr/bin/python3 -I -B linux/folio.py` to open Folio. Run `python3 linux/build.py --release` to build the portable archive in `dist/`. With `dpkg-deb` installed, the same command also builds the Debian package. Each file has a matching SHA-256 checksum.
+
+Without `--release`, the builder creates a development preview. [GitHub Actions](https://github.com/jfkamenik/Folio/actions/workflows/linux.yml) also tests both packages and saves previews for 30 days.
 
 ## Read and personalize
 

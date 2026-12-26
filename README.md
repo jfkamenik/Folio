@@ -2,9 +2,9 @@
 
 **A personalized daily arXiv reader for Mac, Linux and iPhone.** Folio ranks new papers using your publication history, gives recent work more weight, and lets you steer the next edition with a few clicks. Select any score to see which terms or papers influenced the recommendation.
 
-**[Download Folio 1.2 for Mac (.pkg)](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg)** · [Release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2) · [Linux preview](linux/README.md) · [Run on iPhone](ios/README.md) · [Build from source](#build-from-source)
+**[Mac installer · 1.2](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg)** · [Mac and iPhone release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2) · [Run on iPhone](ios/README.md)
 
-**[Linux preview builds](https://github.com/jfkamenik/Folio/actions/workflows/linux.yml)** · Download the **Folio-Linux** artifact from a successful run on `main` for the Debian package and portable archive. The published 1.2 release covers Mac and iPhone.
+**[Linux installer · 1.2.1 (.deb)](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb)** · [Portable archive](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux.tar.gz) · [Linux setup](linux/README.md) · [Linux release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2.1)
 
 ![Folio showing three ranked papers, subject filters and abstract previews](Folio-preview.png)
 
@@ -29,7 +29,9 @@ cd ~/Downloads && shasum -a 256 -c Folio-1.2-macOS-universal.pkg.sha256
 
 ## Run on Linux
 
-See the [Linux installation guide](linux/README.md) for Ubuntu 24.04 dependencies, the per-user installer and the optional 07:15 systemd timer. From a checkout with the dependencies installed, run `/usr/bin/python3 -I -B linux/folio.py` or build both Linux packages with `python3 linux/build.py` on Ubuntu. The Linux reader shares the Mac feed, ranking and keyboard navigation. Use Ctrl in place of ⌘. Choose **AI summaries** in the sidebar for OpenAI, compatible endpoints or a local Ollama model.
+On Ubuntu 24.04, download the **.deb** above and run `sudo apt install ./Folio-1.2.1-linux_all.deb` in the download directory. Open **Folio** in the application menu. See the [Linux installation guide](linux/README.md) for checksums, portable installation, building from source and the optional 07:15 systemd timer.
+
+The Linux reader shares the Mac feed, ranking and keyboard navigation. Use Ctrl in place of ⌘. Choose **AI summaries** in the sidebar for OpenAI, compatible endpoints or a local Ollama model.
 
 ## Run on iPhone
 

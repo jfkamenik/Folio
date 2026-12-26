@@ -7,13 +7,24 @@ trap 'rm -rf "$work"' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 /usr/bin/python3 -m unittest
 /usr/bin/python3 linux/build.py
-version=$(/usr/bin/python3 -c 'from linux.build import LABEL; print(LABEL)')
-(cd dist && sha256sum -c "$version.tar.gz.sha256" "${version}_all.deb.sha256")
-dpkg-deb --extract "dist/${version}_all.deb" "$work/deb"
-tar -xzf "dist/$version.tar.gz" -C "$work"
+/usr/bin/python3 linux/build.py --release --output "$work/stable"
+version=$(/usr/bin/python3 -c 'from linux.build import VERSION; print(VERSION)')
+label="Folio-$version-linux"
+stable="$work/stable/${label}_all.deb"
+preview="dist/$label-preview_all.deb"
+(cd dist && sha256sum -c "$label-preview.tar.gz.sha256" "$label-preview_all.deb.sha256")
+(cd "$work/stable" && sha256sum -c ./*.sha256)
+test "$(dpkg-deb --field "$stable" Version)" = "$version"
+dpkg --compare-versions "$version" gt 1.2+linux1
+dpkg --compare-versions "$version" gt "$(dpkg-deb --field "$preview" Version)"
+cmp "dist/$label-preview.tar.gz" "$work/stable/$label.tar.gz"
+dpkg-deb --extract "$preview" "$work/preview"
+dpkg-deb --extract "$stable" "$work/deb"
+diff -r "$work/preview" "$work/deb"
+tar -xzf "$work/stable/$label.tar.gz" -C "$work"
 app="$work/deb/usr/share/folio-arxiv"
 desktop-file-validate "$work/deb/usr/share/applications/org.folio.ArxivReader.desktop"
-test "$(dpkg-deb --field "dist/${version}_all.deb" Architecture)" = all
+test "$(dpkg-deb --field "$stable" Architecture)" = all
 test -z "$(find "$work" \( -name API.txt -o -name '*.sqlite' -o -name '*.pyc' \) -print)"
 test -z "$(find "$work/deb/usr" "$work/folio-arxiv" -type f -perm /022 -print)"
 diff -r "$work/folio-arxiv/ui" "$app/ui"
