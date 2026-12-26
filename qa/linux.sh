@@ -28,8 +28,11 @@ test "$(dpkg-deb --field "$stable" Architecture)" = all
 test -z "$(find "$work" \( -name API.txt -o -name '*.sqlite' -o -name '*.pyc' \) -print)"
 test -z "$(find "$work/deb/usr" "$work/folio-arxiv" -type f -perm /022 -print)"
 diff -r "$work/folio-arxiv/ui" "$app/ui"
-export HOME="$work/test home"
-mkdir -p "$HOME"
+# Keep the disposable bus and keyring separate from an existing desktop session.
+# The launcher tests must also ignore any developer's library overrides.
+unset DBUS_SESSION_BUS_ADDRESS GNOME_KEYRING_CONTROL FOLIO_HOME XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
+export HOME="$work/test home" XDG_RUNTIME_DIR="$work/runtime"
+mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
 "$work/folio-arxiv/folio-arxiv" --morning
 "$work/folio-arxiv/install.sh"
 desktop-file-validate "$HOME/.local/share/applications/org.folio.ArxivReader.desktop"
