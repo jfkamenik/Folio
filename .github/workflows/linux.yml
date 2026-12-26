@@ -1,0 +1,35 @@
+name: Linux desktop
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install desktop and test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-secret-1 poppler-utils \
+            xvfb xauth dbus-x11 desktop-file-utils gnome-keyring fonts-cantarell fonts-dejavu-core
+      - name: Check both packages and run the desktop tests
+        run: bash qa/linux.sh
+      - name: Save tested Linux previews
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Folio-Linux
+          path: dist/Folio-*-linux-preview*
+          if-no-files-found: error
+          retention-days: 30
