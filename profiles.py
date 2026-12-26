@@ -15,7 +15,7 @@ import feeds
 
 
 def _read(url):
-    req = Request(url, headers={"User-Agent": "Folio/1.0 (personal arXiv reader)"})
+    req = Request(url, headers={"User-Agent": "Folio/1.1 (personal arXiv reader)"})
     limit = 12 * 1024 * 1024
     with urlopen(req, timeout=16) as response:
         data = response.read(limit + 1)

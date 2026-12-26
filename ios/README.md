@@ -14,7 +14,7 @@ A standalone SwiftUI reader for **iOS 17 or later**. The phone downloads public 
 
 This is an Xcode project. An App Store or TestFlight download is not available.
 
-1. Clone the [Folio repository](https://github.com/jfkamenik/Folio). Open [Folio.xcodeproj](Folio.xcodeproj) on a Mac with Xcode 16 or newer and the iOS platform installed.
+1. Download and unzip the [Folio 1.1 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.1.zip) or clone the [repository](https://github.com/jfkamenik/Folio). On a Mac with Xcode 16 or newer and the iOS platform installed, open [Folio.xcodeproj](Folio.xcodeproj) in the `ios` folder.
 2. Select the **Folio** scheme. To try it locally, choose an installed iPhone simulator and press **⌘R**. If Xcode has no simulator devices, install an iOS runtime in Xcode Settings or run `xcodebuild -downloadPlatform iOS`. Check the result with `xcrun simctl list runtimes`.
 3. To run on your iPhone, select the **Folio** target under **Signing & Capabilities**. Choose your own development team and a unique bundle identifier. Connect your iPhone, select it as the destination and press **⌘R**. Follow Xcode’s prompts for device trust and Developer Mode. The repository contains no team identity, credentials or signing profiles.
 

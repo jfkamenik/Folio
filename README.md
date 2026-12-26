@@ -2,9 +2,7 @@
 
 **A personalized daily arXiv reader for Mac and iPhone.** Folio ranks new papers using your publication history, gives recent work more weight, and lets you steer the next edition with a few clicks. Select any score to see which terms or papers influenced the recommendation.
 
-[Build the Mac installer](#build-from-source) · [Run on iPhone](ios/README.md) · [Published Mac release](https://github.com/jfkamenik/Folio/releases/tag/v1.0)
-
-**Which version do I need?** The code on `main` includes the movable Mac window, continuous scrolling, Catch up, the Mac installer and the iPhone app. The published [Folio 1.0 ZIP](https://github.com/jfkamenik/Folio/releases/download/v1.0/Folio-1.0-macOS-universal.zip) predates these changes.
+**[Download Folio 1.1 for Mac (.pkg)](https://github.com/jfkamenik/Folio/releases/download/v1.1/Folio-1.1-macOS-universal.pkg)** · [Release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.1) · [Run on iPhone](ios/README.md) · [Build from source](#build-from-source)
 
 ![Folio showing three ranked papers, subject filters and abstract previews](Folio-preview.png)
 
@@ -14,20 +12,26 @@
 
 The Mac build is a universal app for **macOS 14 Sonoma or later**, on Apple silicon and Intel. You also need **Python 3.9 or later**, with SQLite and HTTPS support. Folio looks for Homebrew Python first, then Python at `/usr/local/bin/python3` or `/usr/bin/python3`. If you need Python, install the [macOS package from python.org](https://www.python.org/downloads/macos/) and run its **Install Certificates** command, or use `brew install python` with [Homebrew](https://brew.sh/). No pip packages, account or API key are needed.
 
-1. [Build the installer](#build-from-source) from this branch. Quit Folio before updating.
-2. Double-click the **.pkg** and follow Installer. It installs **Folio.app** in your home Applications folder (`~/Applications/Folio.app`). Your library and existing schedule stay in place. If you have the older ZIP, extract it and place its app in that same folder manually.
-3. In Finder press **⇧⌘H**, open **Applications**, then open **Folio**. The installer is unsigned and the app is ad hoc signed. Neither is notarized by Apple. macOS may block downloads. Review [Apple’s guidance](https://support.apple.com/en-us/102445) before deciding whether to open one.
+The installer is unsigned and the app is ad hoc signed. Neither is notarized by Apple. If macOS blocks the download, review [Apple’s guidance](https://support.apple.com/en-us/102445) before deciding whether to open it.
+
+1. [Download the Mac installer](https://github.com/jfkamenik/Folio/releases/download/v1.1/Folio-1.1-macOS-universal.pkg). Quit Folio before updating.
+2. Double-click the **.pkg** and follow Installer. It installs **Folio.app** in your home Applications folder (`~/Applications/Folio.app`). Your library and existing schedule stay in place.
+3. In Finder press **⇧⌘H**, open **Applications**, then open **Folio**.
 4. To refresh automatically, choose **Folio → Enable Daily Refresh at 07:15** in the macOS menu bar. Disable it from the same menu. Manual refresh works without the background job.
+
+To check the download before installing, save the [SHA-256 checksum](https://github.com/jfkamenik/Folio/releases/download/v1.1/Folio-1.1-macOS-universal.pkg.sha256) alongside the installer in Downloads. Run the following in Terminal and look for `OK`.
+
+```sh
+cd ~/Downloads && shasum -a 256 -c Folio-1.1-macOS-universal.pkg.sha256
+```
 
 ## Run on iPhone
 
-Open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) in Xcode 16 or newer. Choose a simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [iPhone guide](ios/README.md) for setup, gestures and testing.
+[Download the Folio 1.1 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.1.zip), unzip it and open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) in Xcode 16 or newer. Choose a simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [iPhone guide](ios/README.md) for setup, gestures and testing. There is no App Store or TestFlight build.
 
-The standalone SwiftUI app supports profile previews, subject selection, ranking, continuous scrolling, Catch up, bookmarks, feedback and offline reading. It checks for a daily edition when opened or brought to the foreground. Each device keeps its own library and calculates scores locally. The phone displays source TeX and has no Ollama integration. There is no App Store or TestFlight build.
+The standalone SwiftUI app supports profile previews, subject selection, ranking, continuous scrolling, Catch up, bookmarks, feedback and offline reading. It checks for a daily edition when opened or brought to the foreground. Each device keeps its own library and calculates scores locally. The phone italicizes single-letter math variables and keeps more complex equations in TeX. Ollama summaries are available only on Mac.
 
 ## Get your first recommendations on Mac
-
-## Get your first recommendations
 
 1. Paste your **public Google Scholar profile** or an **arXiv author URL** such as `https://arxiv.org/a/surname_j_1.html` in the setup window. You can also search by full name.
 2. Choose **Preview**, check that the publications are yours, and click **Use this profile**. An author page helps when names overlap. If Scholar declines a request, try the arXiv link.

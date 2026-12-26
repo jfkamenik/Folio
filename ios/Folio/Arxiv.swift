@@ -32,7 +32,7 @@ actor Arxiv {
         try Task.checkCancellation()
         next = .now + .milliseconds(3100)
         var request = URLRequest(url: url)
-        request.setValue("Folio/1.0 (iPhone arXiv reader)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Folio/1.1 (iPhone arXiv reader)", forHTTPHeaderField: "User-Agent")
         let (body, response) = try await session.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else {

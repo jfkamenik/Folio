@@ -86,7 +86,7 @@ _LIMIT = 32 * 1024 * 1024
 def _xml(url):
     """Use one connection, spaced by at least three seconds between requests."""
     global _next_request
-    request = Request(url, headers={"User-Agent": "Folio/1.0 (personal arXiv reader)"})
+    request = Request(url, headers={"User-Agent": "Folio/1.1 (personal arXiv reader)"})
     with _request_lock:
         delay = _next_request - time.monotonic()
         if delay > 0:
