@@ -5,6 +5,7 @@ __pycache__/
 *.log
 *.app/
 *.zip
+*.pkg
 .venv/
 .env
 dist/

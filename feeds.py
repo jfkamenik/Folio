@@ -1,9 +1,10 @@
-"""Small, serial client for arXiv daily RSS and individual Atom records.
+"""Small, serial client for arXiv daily RSS and Atom records.
 
 Release dates come from the announcement, never the download clock. The
-individual record API gives the *submission* date, appropriate for seed papers.
+Atom API gives the original *submission* date for seed papers and catch-up.
 https://info.arxiv.org/help/rss.html
 https://info.arxiv.org/help/api/tou.html
+https://info.arxiv.org/help/api/user-manual.html
 """
 
 import re
@@ -15,6 +16,7 @@ from datetime import date, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -180,6 +182,12 @@ def _expected_date():
     return (today - timedelta(days=max(0, today.weekday() - 4))).isoformat()
 
 
+def _merge_paper(papers, paper):
+    stored = papers.setdefault(paper["id"], paper)
+    if stored is not paper:
+        stored["categories"] = list(dict.fromkeys(stored["categories"] + paper["categories"]))
+
+
 def fetch(categories: list[str]) -> dict:
     """Fetch new papers, including cross-listings, for one announcement day."""
     categories = validate_categories(categories)
@@ -228,9 +236,7 @@ def fetch(categories: list[str]) -> dict:
                 skipped += 1
                 continue
             if paper:
-                stored = papers.setdefault(paper["id"], paper)
-                if stored is not paper:
-                    stored["categories"] = list(dict.fromkeys(stored["categories"] + paper["categories"]))
+                _merge_paper(papers, paper)
         if skipped:
             warnings.append(f"{label} — skipped {skipped} malformed or out-of-date announcement(s).")
     return {"papers": list(papers.values()), "date": newest, "warnings": warnings}
@@ -263,3 +269,106 @@ def lookup(arxiv_id_or_url: str) -> dict:
     if entry is None or normalize_id(entry.findtext("{*}id")) != identifier:
         raise ValueError(f"No paper found for arXiv:{identifier}. Check the ID.")
     return atom_paper(entry)
+
+
+# The Atom index uses canonical category names. In particular, "cat:math.MP"
+# alone can return no records. See https://arxiv.org/category_taxonomy.
+_ALIASES = {"cs.NA": "math.NA", "cs.SY": "eess.SY", "math.IT": "cs.IT",
+            "math.MP": "math-ph", "q-fin.EC": "econ.GN", "stat.TH": "math.ST"}
+_ARCHIVES = {code.split(".")[0] for code in CATEGORIES if "." in code}
+_PAGE_SIZE = 500
+_SUBJECT_BATCH = 48
+_WINDOW = 10_000  # Split before deep offsets, well below the API's 30,000 limit.
+
+
+def expand_subjects(categories):
+    """Include canonical categories for the reader's subject filters and Atom queries."""
+    subjects = dict.fromkeys(categories)
+    for alias, canonical in _ALIASES.items():
+        if alias in subjects or alias.split(".")[0] in subjects:
+            subjects[canonical] = None
+    return list(subjects)
+
+
+def _history_subjects(categories):
+    # Whole archives need a wildcard (cat:cs alone misses cs.AI etc.).
+    subjects = expand_subjects(categories)
+    return [s + ".*" if s in _ARCHIVES else s for s in subjects
+            if "." not in s or s.split(".")[0] not in subjects]
+
+
+def _history_pages(subjects, first, last):
+    expression = " OR ".join("cat:" + code for code in subjects)
+    query = f"({expression}) AND submittedDate:[{first:%Y%m%d}0000 TO {last:%Y%m%d}2359]"
+    offset, total = 0, None
+    while total is None or offset < total:
+        params = urlencode(dict(search_query=query, start=offset, max_results=_PAGE_SIZE,
+                                sortBy="submittedDate", sortOrder="descending"))
+        root = _xml("https://export.arxiv.org/api/query?" + params)
+        try:
+            count = int(root.findtext("{*}totalResults", ""))
+            index = int(root.findtext("{*}startIndex", ""))
+        except ValueError as exc:
+            raise ValueError("arXiv returned invalid pagination metadata.") from exc
+        if count < 0 or index != offset or (total is not None and count != total):
+            raise ValueError("arXiv results changed while loading. Please retry.")
+        if count > _WINDOW and first < last:
+            middle = first + (last - first) // 2
+            yield from _history_pages(subjects, middle + timedelta(days=1), last)
+            yield from _history_pages(subjects, first, middle)
+            return
+        total = count
+        entries = root.findall("{*}entry")
+        if (not entries and offset < total) or offset + len(entries) > total:
+            raise ValueError("arXiv returned an incomplete results page.")
+        yield entries
+        offset += len(entries)
+        if offset >= 30_000 and offset < total:
+            raise ValueError("Too many results on one day. Try narrower subjects.")
+
+
+def history(categories: list[str], start: str, end: str) -> dict:
+    """Fetch public papers first submitted on inclusive UTC dates, including cross-lists."""
+    subjects = _history_subjects(validate_categories(categories))
+    try:
+        first, last = date.fromisoformat(start), date.fromisoformat(end)
+        if first.isoformat() != start or last.isoformat() != end or first > last:
+            raise ValueError
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Choose an ordered range of YYYY-MM-DD dates.") from exc
+
+    warnings, papers = [], {}
+    skipped = 0
+    # Keep query URLs short even when many subjects are selected.
+    for i in range(0, len(subjects), _SUBJECT_BATCH):
+        group = subjects[i:i + _SUBJECT_BATCH]
+        selected = {code.removesuffix(".*") for code in group}
+        seen = set()
+        try:
+            for entries in _history_pages(group, first, last):
+                previous = len(seen), skipped
+                for entry in entries:
+                    try:
+                        paper = atom_paper(entry)
+                    except ValueError:
+                        skipped += 1
+                        continue
+                    matched = any(c in selected or c.split(".")[0] in selected for c in paper["categories"])
+                    if not matched or not start <= paper["date"] <= end:
+                        skipped += 1
+                        continue
+                    seen.add(paper["id"])
+                    _merge_paper(papers, paper)
+                if entries and (len(seen), skipped) == previous:
+                    raise ValueError("arXiv returned a repeated results page.")
+        except ValueError as exc:
+            warnings.append(f"Catch-up incomplete for {', '.join(group)} — {exc}")
+            if isinstance(exc.__cause__, HTTPError) and exc.__cause__.code == 429:
+                if i + len(group) < len(subjects):
+                    warnings.append("Further subjects skipped until the rate limit clears.")
+                break
+    if skipped:
+        warnings.append(f"Skipped {skipped} malformed or out-of-range submission(s).")
+    if warnings and not papers:
+        raise ValueError(" ".join(warnings))
+    return {"papers": list(papers.values()), "warnings": warnings}

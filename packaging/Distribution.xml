@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Folio</title>
+    <welcome file="Welcome.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="false" hostArchitectures="x86_64,arm64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+    <volume-check>
+        <allowed-os-versions><os-version min="14.0"/></allowed-os-versions>
+    </volume-check>
+    <choices-outline><line choice="folio"/></choices-outline>
+    <choice id="folio" title="Folio" visible="false">
+        <pkg-ref id="org.folio.arxiv-reader.pkg"/>
+    </choice>
+    <pkg-ref id="org.folio.arxiv-reader.pkg">Folio.pkg</pkg-ref>
+    <pkg-ref id="org.folio.arxiv-reader.pkg">
+        <must-close><app id="org.folio.arxiv-reader"/></must-close>
+    </pkg-ref>
+</installer-gui-script>

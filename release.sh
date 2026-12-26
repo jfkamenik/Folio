@@ -1,18 +1,29 @@
 #!/bin/bash
-# Produce a universal app and a checksum without copying local library state.
+# Build and verify a local installer without installing or publishing it.
 set -euo pipefail
 cd "$(dirname "$0")"
-version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
-name="Folio-$version-macOS-universal.zip"
 python3 -B -m unittest
 app=$(bash build.sh)
-xcrun lipo "$app/Contents/MacOS/Folio" -verify_arch arm64 x86_64
+version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
+name="Folio-$version-macOS-universal.pkg"
+stage=$(mktemp -d "${TMPDIR:-/private/tmp}/folio-installer.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+
+# The home-only distribution makes /Applications relative to the user's home.
+# Never follow a relocated copy. The morning job needs this exact path.
+mkdir "$stage/root" "$stage/resources"
+ditto --noextattr --norsrc "$app" "$stage/root/Folio.app"
+cp packaging/Welcome.html "$stage/resources/"
+pkgbuild --analyze --root "$stage/root" "$stage/bundles.plist"
+/usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' "$stage/bundles.plist"
+pkgbuild --root "$stage/root" --component-plist "$stage/bundles.plist" \
+  --identifier org.folio.arxiv-reader.pkg --version "$version" \
+  --install-location /Applications "$stage/Folio.pkg"
+productbuild --distribution packaging/Distribution.xml --resources "$stage/resources" \
+  --package-path "$stage" "$stage/$name"
+
+python3 -I -B packaging/verify.py "$stage/$name"
 mkdir -p dist
-ditto -c -k --noextattr --norsrc --keepParent "$app" "dist/$name"
-check=$(mktemp -d "${TMPDIR:-/private/tmp}/folio-check.XXXXXXXX")
-ditto -x -k "dist/$name" "$check"
-codesign --verify --strict --all-architectures "$check/Folio.app"
-FOLIO_HOME="$check/library" python3 -I -B "$check/Folio.app/Contents/Resources/engine.py" <<< '{"op":"view"}' |
-  python3 -c 'import json,sys; v=json.load(sys.stdin)["result"]; assert v["profile"] is None and not v["researchers"]'
+mv "$stage/$name" "dist/$name"
 cd dist
-shasum -a 256 "$name" | tee "$name.sha256"
+LC_ALL=C shasum -a 256 "$name" | tee "$name.sha256"

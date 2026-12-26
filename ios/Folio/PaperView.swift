@@ -1,0 +1,125 @@
+import SwiftUI
+
+struct PaperRow: View {
+    let item: Recommendation
+    var showScore = true
+    @Environment(Reader.self) private var reader
+
+    var body: some View {
+        let paper = item.paper
+        let mark = reader.library.marks[item.id]
+        NavigationLink {
+            PaperDetail(item: item, showScore: showScore)
+        } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    if showScore {
+                        Text("\(item.score) pts").fontWeight(.semibold)
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .foregroundStyle(.indigo)
+                            .background(.indigo.opacity(0.13), in: Capsule())
+                    }
+                    Text(paper.categories.first ?? "arXiv")
+                    if let date = paper.date {
+                        Text(date.formatted(Date.FormatStyle(timeZone: .gmt).month().day()))
+                    }
+                    Spacer()
+                    if let mark {
+                        if mark.vote != 0 {
+                            Image(systemName: mark.vote > 0 ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
+                                .accessibilityLabel(mark.vote > 0 ? "Interesting" : "Less relevant")
+                        }
+                        if mark.saved { Image(systemName: "bookmark.fill").accessibilityLabel("Saved") }
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                Text(paper.title).font(.system(.headline, design: .serif))
+                if !paper.byline.isEmpty {
+                    Text(paper.byline).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Text(paper.abstract).font(.subheadline).lineLimit(3).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 8)
+        }
+        .swipeActions(edge: .trailing) {
+            Button(mark?.saved == true ? "Unsave" : "Save",
+                   systemImage: mark?.saved == true ? "bookmark.slash" : "bookmark") {
+                reader.mark(paper)
+            }.tint(.indigo)
+        }
+        .swipeActions(edge: .leading) {
+            Button("Interesting", systemImage: "hand.thumbsup") { reader.mark(paper, vote: 1) }.tint(.teal)
+            Button("Less relevant", systemImage: "hand.thumbsdown") { reader.mark(paper, vote: -1) }.tint(.orange)
+        }
+    }
+}
+
+private struct PaperDetail: View {
+    let item: Recommendation
+    let showScore: Bool
+    @Environment(Reader.self) private var reader
+    @State private var allAuthors = false
+
+    var body: some View {
+        let paper = item.paper
+        let mark = reader.library.marks[paper.id]
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(paper.categories.joined(separator: "  ·  ")).font(.caption.bold()).foregroundStyle(.indigo)
+                Text(paper.title).font(.system(.title2, design: .serif, weight: .bold)).textSelection(.enabled)
+                if !paper.authors.isEmpty {
+                    Text(allAuthors ? paper.authors.joined(separator: ", ") : paper.byline)
+                        .font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                    if paper.authors.count > 3 {
+                        Button(allAuthors ? "Show fewer" : "All \(paper.authors.count) authors") { allAuthors.toggle() }
+                    }
+                }
+                if showScore {
+                    DisclosureGroup("\(item.score) points · Why this paper?") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(item.reasons, id: \.self) { reason in Text(reason) }
+                            Text("Points measure affinity with your publications and interests. They are not probabilities.")
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.subheadline).padding(.top, 6)
+                    }
+                    .padding(12)
+                    .background(.indigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                }
+                Text("Abstract").font(.headline)
+                Text(paper.abstract).lineSpacing(5).textSelection(.enabled)
+                HStack {
+                    Link("arXiv record", destination: paper.url)
+                    Spacer()
+                    Link("Open PDF", destination: URL(string: "https://arxiv.org/pdf/\(paper.id)")!)
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(20)
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                vote(1, label: "Interesting", icon: "hand.thumbsup")
+                Spacer()
+                vote(-1, label: "Less relevant", icon: "hand.thumbsdown")
+            }
+            .padding(.horizontal).padding(.vertical, 8).background(.bar)
+        }
+        .navigationTitle("arXiv:\(paper.id)")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button(mark?.saved == true ? "Remove bookmark" : "Save",
+                   systemImage: mark?.saved == true ? "bookmark.fill" : "bookmark") { reader.mark(paper) }
+            ShareLink(item: paper.url)
+        }
+    }
+
+    private func vote(_ value: Int, label: String, icon: String) -> some View {
+        let selected = reader.library.marks[item.id]?.vote == value
+        return Button { reader.mark(item.paper, vote: value) } label: {
+            Label(label, systemImage: selected ? icon + ".fill" : icon)
+                .font(.subheadline).frame(minHeight: 40)
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}

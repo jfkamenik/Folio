@@ -22,6 +22,7 @@ HOME = Path(os.environ.get("FOLIO_HOME") or Path.home() / "Library/Application S
 DEFAULT_CATEGORIES = ["hep-ph", "hep-ex", "hep-th", "astro-ph.CO", "astro-ph.HE", "hep-lat", "nucl-th"]
 TARGET = dt.time(7, 15)
 MAX_ISSUES = 45
+MAX_CATCHUP_DAYS = 30
 FIELDS = ("id", "title", "abstract", "authors", "date", "categories")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profiles (
@@ -33,6 +34,14 @@ CREATE TABLE IF NOT EXISTS issues (
     owner INTEGER, day TEXT, categories TEXT, ranked TEXT,
     PRIMARY KEY (owner,day)
 );
+CREATE TABLE IF NOT EXISTS catchups (
+    owner INTEGER PRIMARY KEY, first TEXT, last TEXT, checked REAL, warning TEXT
+);
+CREATE TABLE IF NOT EXISTS catchup_papers (
+    owner INTEGER, id TEXT, position INTEGER, paper TEXT NOT NULL,
+    PRIMARY KEY (owner,id)
+);
+CREATE INDEX IF NOT EXISTS catchup_order ON catchup_papers(owner,position);
 CREATE TABLE IF NOT EXISTS marks (
     owner INTEGER, id TEXT, paper TEXT NOT NULL, saved INTEGER DEFAULT 0,
     vote INTEGER DEFAULT 0, modified REAL NOT NULL,
@@ -195,6 +204,52 @@ def refresh(db, automatic=False):
         return record(db,active,feed,notes)
 
 
+def catchup_papers(db, key):
+    return [json.loads(r[0]) for r in db.execute(
+        "SELECT paper FROM catchup_papers WHERE owner=? ORDER BY position", (key,))]
+
+
+def store_catchup(db, row, papers):
+    """Replace the results inside the caller's transaction, keeping marks independent."""
+    ranked = rank_issue(db, row, papers)
+    key = row["key"]
+    db.execute("DELETE FROM catchup_papers WHERE owner=?", (key,))
+    db.executemany("INSERT INTO catchup_papers(owner,id,position,paper) VALUES (?,?,?,?)",
+                   ((key, p["id"], i, dumps(p)) for i, p in enumerate(ranked)))
+
+
+def catchup(db, row, days):
+    if type(days) is not int or not 1 <= days <= MAX_CATCHUP_DAYS:
+        raise ValueError(f"Choose a whole number of days from 1 to {MAX_CATCHUP_DAYS}.")
+    today = dt.datetime.now(dt.timezone.utc).date()
+    first = (today - dt.timedelta(days=days - 1)).isoformat()
+    last = today.isoformat()
+    key = row["key"]
+    categories = prefs_for(row)["categories"]
+    with network():
+        feed = feeds.history(categories, first, last)
+
+    # Atom dates are original submissions. Never insert them as RSS editions.
+    # Only replace the last search after a successful download and ranking.
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        active = current(db)
+        if not active or active["key"] != key or prefs_for(active)["categories"] != categories:
+            raise ValueError("Your profile or subjects changed. Please run Catch up again.")
+        warning = " ".join(feed["warnings"])
+        papers = {}
+        if warning:
+            # Retain known results from overlapping dates on an incomplete retry.
+            papers.update((p["id"], p) for p in catchup_papers(db, key) if first <= p["date"] <= last)
+            if not papers and not feed["papers"]:
+                raise ValueError(warning)
+        papers.update((p["id"], p) for p in feed["papers"] if first <= p["date"] <= last)
+        store_catchup(db, active, list(papers.values()))
+        db.execute("INSERT OR REPLACE INTO catchups VALUES (?,?,?,?,?)",
+                   (key, first, last, time.time(), warning))
+    return {"ok": True}
+
+
 def view(db, row, req):
     researchers = [{"key":r[0],"name":r[1]} for r in db.execute(
         "SELECT key,json_extract(data,'$.name') FROM profiles ORDER BY updated DESC")]
@@ -206,22 +261,35 @@ def view(db, row, req):
         "SELECT id,vote,saved FROM marks WHERE owner=?", (key,))}
     days = [r[0] for r in db.execute("SELECT day FROM issues WHERE owner=? ORDER BY day DESC",(key,))]
     day = req.get("day") or (days[0] if days else "")
-    issue = db.execute("SELECT categories,ranked FROM issues WHERE owner=? AND day=?", (key,day)).fetchone()
+    recent = db.execute("SELECT first,last,checked,warning FROM catchups WHERE owner=?", (key,)).fetchone()
+    issue = None
     library = req.get("library")
-    if library in ("saved","feedback"):
+    if library == "catchup":
+        if not recent:
+            raise ValueError("Choose a date range in Catch up first.")
+        papers = catchup_papers(db, key)
+    elif library in ("saved","feedback"):
         clause = "saved=1" if library=="saved" else "vote<>0"
         papers = [json.loads(r[0]) for r in db.execute(
             "SELECT paper FROM marks WHERE owner=? AND "+clause+" ORDER BY modified DESC",(key,))]
     else:
+        issue = db.execute("SELECT categories,ranked FROM issues WHERE owner=? AND day=?", (key,day)).fetchone()
         papers = json.loads(issue[1]) if issue else []
-    return dict(result, key=key, profile=profile_info(json.loads(row["data"])), prefs=prefs_for(row),
+    prefs = prefs_for(row)
+    return dict(result, key=key, profile=profile_info(json.loads(row["data"])), prefs=prefs,
+                subjects={c:feeds.expand_subjects([c]) for c in prefs["categories"]},
                 checked=row["checked"], updated=row["updated"], warning=row["warning"],
                 due=due(row), marks=marks, days=days, day=day, papers=papers,
+                catchup=dict(recent) if recent else None, maxCatchupDays=MAX_CATCHUP_DAYS,
                 issueCategories=json.loads(issue[0]) if issue else [])
 
 
 def get_paper(db, key, req):
-    if req.get("day"):
+    if req.get("library") == "catchup":
+        r = db.execute("SELECT paper FROM catchup_papers WHERE owner=? AND id=?", (key,req["id"])).fetchone()
+        if r:
+            return json.loads(r[0])
+    elif req.get("library", "daily") == "daily" and req.get("day"):
         issue = db.execute("SELECT ranked FROM issues WHERE owner=? AND day=?", (key,req["day"])).fetchone()
         if issue:
             for paper in json.loads(issue[0]):
@@ -272,6 +340,11 @@ def configure(db, row, req):
         pool.update((p["id"],p) for p in json.loads(issue[0]))
     for s in ids:
         if s not in pool:
+            cached = db.execute("SELECT paper FROM catchup_papers WHERE owner=? AND id=?",
+                                (row["key"], s)).fetchone()
+            if cached:
+                pool[s] = json.loads(cached[0])
+        if s not in pool:
             with network():
                 pool[s] = feeds.lookup(s)
         if not any(w["id"]==pool[s]["id"] for w in seeds):
@@ -283,14 +356,18 @@ def configure(db, row, req):
         db.execute("UPDATE profiles SET prefs=? WHERE key=?", (dumps(prefs),row["key"]))
         if changed:
             db.execute("UPDATE profiles SET retry=1,attempt=NULL WHERE key=?", (row["key"],))
-        rerank(db,current(db),req.get("day"))
+            db.execute("DELETE FROM catchups WHERE owner=?", (row["key"],))
+            db.execute("DELETE FROM catchup_papers WHERE owner=?", (row["key"],))
+        rerank(db,current(db),req.get("day"),req.get("library"))
     return {"refresh":changed}
 
 
-def rerank(db,row,day):
+def rerank(db,row,day,library=None):
     key = row["key"]
     latest = db.execute("SELECT max(day) FROM issues WHERE owner=?", (key,)).fetchone()[0]
     with db:
+        if library == "catchup":
+            store_catchup(db, row, catchup_papers(db, key))
         for d in {day, latest} - {None,""}:
             issue = db.execute("SELECT ranked FROM issues WHERE owner=? AND day=?", (key,d)).fetchone()
             if issue:
@@ -372,12 +449,14 @@ def dispatch(db, req):
         raise ValueError("The active researcher has changed. Please reload.")
     if op=="refresh":
         return refresh(db)
+    if op=="catchup":
+        return catchup(db, row, req.get("days"))
     if op=="mark":
         return change_mark(db,row["key"],req)
     if op=="configure":
         return configure(db,row,req)
     if op=="rerank":
-        return rerank(db,row,req.get("day"))
+        return rerank(db,row,req.get("day"),req.get("library"))
     if op=="models":
         return models()
     if op=="summary":
@@ -399,6 +478,9 @@ def main():
         else:
             try:
                 print(dumps({"result":dispatch(db,json.load(sys.stdin))}))
+            except KeyboardInterrupt:
+                # The native Cancel button interrupts long-running catch-up requests.
+                print(dumps({"result":{"cancelled":True}}))
             except Exception as exc:
                 if not isinstance(exc,ValueError):
                     traceback.print_exc(file=sys.stderr)

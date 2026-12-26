@@ -2,6 +2,7 @@
 const $ = s=>document.querySelector(s)
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const paths={
+ history:'M3 11a9 9 0 1 1 2.4 7.1M3 5v6h6m3-4v5l3 2',
  feed:'M3 5.5Q3 4 4.5 4h15Q21 4 21 5.5v13q0 1.5-1.5 1.5h-15Q3 20 3 18.5zM7 8h4v4H7zM14.5 8H17m-2.5 4H17M7 16h10',
  bookmark:'M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z',
  feedback:'M4 3.5h16q1 0 1 1v12q0 1-1 1H9l-5 4v-4q-1 0-1-1v-12q0-1 1-1zM7 9h10m-10 4h6',
@@ -55,8 +56,8 @@ const pad=n=>String(n).padStart(2,'0')
 const arxivLink=p=>/^(\d{4}\.\d{4,5}|[a-z-]+\/\d{7})$/.test(p.id)?`<a href="https://arxiv.org/abs/${esc(p.id)}">${math(p.title)}</a>`:math(p.title)
 const work=p=>`<div class="work"><span>${esc(p.date.slice(0,4))}</span><span class="math">${arxivLink(p)}</span></div>`
 const smallbtn=(act,label,img,disabled=false)=>`<button data-act="${act}" title="${label}" aria-label="${label}" class="tiny" ${disabled?'disabled':''}>${icon(img)}</button>`
-const PAGE=8
-let state, library='daily', subject='', mode='abstract', page=0, filter='', filtered=[], cursor=-1, loading=false, changing=false, staged=[], toastTimer, revision=0
+const batchSize=12
+let state, library='daily', subject='', mode='abstract', shown=0, filter='', filtered=[], cursor=-1, loading=false, changing=false, staged=[], toastTimer, revision=0
 const expandedCards=new Set(), authors=new Set(), reasons=new Set(), generated=new Map()
 async function api(op,args={}){
  const raw=await window.webkit.messageHandlers.folio.postMessage({op,key:state?.key??null,...args})
@@ -76,14 +77,19 @@ function failure(e){
  if($('#dialog').open && $('.error')) $('.error').textContent=msg
  else toast(msg,'','',7000)
 }
+function matchesSubject(p,code){
+ const choices=state.subjects[code]
+ return p.categories.some(c=>choices.includes(c)||choices.includes(c.split('.')[0]))
+}
 function sidebar(){
  const marks=Object.values(state.marks)
  const nav=(act,title,img,count)=>`<button data-act="${act}" class="${library==act?'current':''}" ${library==act?'aria-current="page"':''}>${icon(img)}${title}<span class="count">${count||''}</span></button>`
  $('#nav').innerHTML=nav('daily','Daily feed','feed',library=='daily'?state.papers.length:'')+
+   nav('catchup','Catch up','history',library==='catchup'?state.papers.length:'')+
    nav('saved','Saved','bookmark',marks.filter(m=>m.saved).length)+nav('feedback','Feedback','feedback',marks.filter(m=>m.vote).length)
  $('#subjects').innerHTML=`<div class="sectiontitle"><span class="mini">Subjects</span>${smallbtn('subjects','Edit arXiv subjects','plus')}</div>
   <div class="subjects">${state.prefs.categories.map(c=>{
-    const count=state.papers.filter(p=>p.categories.includes(c)||p.categories.some(s=>s.split('.')[0]==c)).length
+    const count=state.papers.filter(p=>matchesSubject(p,c)).length
     return `<button data-act="category" data-value="${esc(c)}" aria-pressed="${c===subject}" class="${c===subject?'current':''}" title="Filter by ${esc(c)}"><span class="dot" style="--dot:${colors(c)[0]}"></span>${esc(c)}<span class="count">${count}</span></button>`
   }).join('')}</div>`
  const p=state.profile
@@ -92,30 +98,50 @@ function sidebar(){
 }
 function findPapers(){
  const q=$('#query').value.toLowerCase().trim().split(/\s+/).filter(Boolean)
- filtered=state.papers.map((p,i)=>({...p,rank:i+1})).filter(p=>{
-  if(subject&&!p.categories.some(c=>c===subject||c.split('.')[0]===subject))return false
+ filtered=state.papers.filter(p=>{
+  if(subject&&!matchesSubject(p,subject))return false
   if(library==='feedback'&&filter&&state.marks[p.id]?.vote!==Number(filter)) return false
   if(!q.length) return true
   const txt=[p.id,p.title,...p.authors,...p.categories,p.abstract].join(' ').toLowerCase()
   return q.every(w=>txt.includes(w))
  })
- page=Math.min(page,Math.max(0,Math.ceil(filtered.length/PAGE)-1))
+}
+
+function rangeLabel({first,last}){
+ if(first===last)return daystr(first)
+ const options={month:'short',day:'numeric'}
+ if(first.slice(0,4)!==last.slice(0,4))options.year='numeric'
+ return `${daystr(first,options)} – ${daystr(last,{...options,year:'numeric'})}`
+}
+function historyDays(){
+ const range=state.catchup
+ return range?1+(Date.parse(range.last)-Date.parse(range.first))/86400000:7
 }
 function header(){
- const daily=library==='daily', n=filtered.length, idx=state.days.indexOf(state.day)
- const check=state.checked?new Date(state.checked*1000):null
+ const daily=library==='daily', history=library==='catchup', n=filtered.length, idx=state.days.indexOf(state.day)
+ const source=history?state.catchup:state
+ const check=source.checked?new Date(source.checked*1000):null
  const shortTime=check?.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})
  const time=check&&check.toDateString()==new Date().toDateString()?shortTime:check?.toLocaleDateString('en-GB',{day:'numeric',month:'short'})
- const count=`${n} paper${n!=1?'s':''}`
- $('#heading').innerHTML=`<h1>${daily?'Daily feed':library==='saved'?'Saved papers':'Feedback'}</h1>
-   <p>${count}${daily?' ranked by relevance':''}${time&&daily?`<span class="optional" title="${esc(check.toLocaleString())}"> &nbsp;·&nbsp; Checked ${esc(time)}</span>`:''}</p>`
+
+ const count=`${n.toLocaleString()} paper${n!=1?'s':''}`
+ const titles={daily:'Daily feed',catchup:'Catch up',saved:'Saved papers',feedback:'Feedback'}
+ $('#heading').innerHTML=`<h1>${titles[library]}</h1>
+   <p>${count}${daily||history?' ranked by relevance':''}${time&&(daily||history)?`<span class="optional" title="${esc(check.toLocaleString())}"> &nbsp;·&nbsp; Checked ${esc(time)}</span>`:''}</p>`
+ const refreshTitle=history?'Refresh catch-up range (⌘R)':'Refresh arXiv (⌘R)'
+ $('#refresh').title=refreshTitle
+ $('#refresh').setAttribute('aria-label',refreshTitle)
  const date=state.days.length?`<label class="datepicker">${icon('calendar')}${daystr(state.day)}${state.days.length>1?icon('down'):''}<select aria-label="Edition date" id="edition" ${state.days.length<2?'disabled':''}>${state.days.map(d=>`<option value="${d}" ${d==state.day?'selected':''}>${daystr(d)}</option>`).join('')}</select></label>`:'Latest edition'
  const filterSwitch=library==='saved'?'Most recently updated':`<div class="filters">${[['','All'],['1','Interesting'],['-1','Less relevant']].map(([key,title])=>`<button data-act="filter" data-value="${key}" class="${key==filter?'on':''}">${title}</button>`).join('')}</div>`
  const segment=(value,title,img,cls='')=>`<button data-act="mode" data-value="${value}" class="${cls} ${mode===value?'on':''}" aria-pressed="${mode===value}" aria-label="${title}" title="${title}">${icon(img)}${cls?'':title}</button>`
- $('#controls').innerHTML=`<div class="datebox">${daily?date+(state.days.length>1?smallbtn('older','Previous edition','left',idx>=state.days.length-1)+smallbtn('newer','Next edition','right',idx<=0):''):filterSwitch}</div>
+
+ let controls=filterSwitch
+ if(daily)controls=date+(state.days.length>1?smallbtn('older','Previous edition','left',idx>=state.days.length-1)+smallbtn('newer','Next edition','right',idx<=0):'')
+ if(history)controls=`<button class="datepicker" data-act="catchup" title="Change submission dates (UTC)">${icon('calendar')}${rangeLabel(source)}${icon('down')}</button><span class="datehint optional">Submitted · UTC</span>`
+ $('#controls').innerHTML=`<div class="datebox">${controls}</div>
  <div class="seg" aria-label="Display mode">${segment('abstract','Abstracts','abstract')}${segment('brief','Highlights','highlight')}${segment('compact','Compact list','compact','compact')}</div>`
  let notice=''
- if(daily&&state.warning)notice+=`<div class="notice">${esc(state.warning)} <button data-act="refresh">Try again</button></div>`
+ if((daily||history)&&source.warning)notice+=`<div class="notice">${esc(source.warning)} <button data-act="refresh">Try again</button></div>`
  if(daily&&state.day&&state.issueCategories.slice().sort().join()!=state.prefs.categories.slice().sort().join())notice+=`<div class="notice info">This edition used a different subject selection. <button data-act="refresh">Fetch latest</button></div>`
  if(subject)notice+=`<div class="notice info">Showing ${esc(subject)} papers, including cross-listings. <button data-act="clearSubject">Clear filter</button></div>`
  $('#notice').innerHTML=notice
@@ -150,9 +176,10 @@ function card(p){
  const text=showAI?`<div class="summary math"><div class="mini">AI summary · ${esc(state.prefs.model)} · Verify against abstract</div>${math(answer)}</div>`:digest?brief(p):!compact?`<div class="math abstract ${expanded?'':'clipped'}">${math(expanded?p.abstract:excerpt(p.abstract))}</div>`:''
  return `<article data-rank="${i}" class="card ${compact?'compact':''}">
   <div class="line"><div class="metadata">
-   ${library==='daily'?`<span class="num" aria-label="Rank ${i}">${pad(i)}</span>`:`<span>${daystr(p.date,{month:'short',day:'numeric'})}</span>`}
+   ${(library==='daily'||library==='catchup')?`<span class="num" aria-label="Rank ${i}">${pad(i)}</span>`:`<span>${daystr(p.date,{month:'short',day:'numeric'})}</span>`}
    <span class="tag" style="--tag-bg:${bg};--tag-fg:${fg}" title="${esc(p.categories.join(', '))}">${esc(cat)}</span>
    <a class="identifier" href="https://arxiv.org/abs/${esc(p.id)}">arXiv:${esc(p.id)}</a>
+   ${library==='catchup'?`<span class="submitted" title="Submitted ${esc(p.date)} UTC">${daystr(p.date,{month:'short',day:'numeric'})}</span>`:''}
   </div><div class="relevance">
    <button class="match" data-act="why" aria-expanded="${reasons.has(p.id)}" title="Why this paper? See the score and related research">${icon('bars')}${p.score} pts ${icon(reasons.has(p.id)?'up':'down')}</button>
    <button class="bookmark ${m.saved?'selected':''}" data-act="save" aria-pressed="${!!m.saved}" aria-label="${m.saved?'Remove from saved':'Save paper'}" title="${m.saved?'Remove from saved':'Save paper'}">${icon('bookmark')}</button>
@@ -174,19 +201,39 @@ function card(p){
 }
 function empty(){
  const daily=library=='daily', searching=subject||$('#query').value.trim()||filter
+
+ if(!searching&&library==='catchup')return `<div class="empty">${icon('history')}<h2>No public submissions in this range</h2><p>arXiv may still be processing recent papers. Try a longer period or check the daily announcements.</p><button class="outlined" data-act="catchup">Change range</button></div>`
  const title=searching?'No matches':daily?'No edition yet':library=='saved'?'No saved papers':'No feedback yet'
  const info=searching?'Try a different search or clear the current filters.':daily?'On days without announcements, arXiv may return an empty feed. Folio will check again in the morning.':library=='saved'?'Use the bookmark on a paper to keep it here. Saved papers stay available after an edition leaves your feed.':'Mark a paper as interesting or less relevant to guide future rankings. You can revise each choice here.'
  return `<div class="empty">${icon(searching?'search':daily?'feed':library=='saved'?'bookmark':'feedback')}<h2>${title}</h2><p>${info}</p><button class="outlined" data-act="${searching?'clear':daily?'refresh':'daily'}">${searching?'Clear filters':daily?'Refresh now':'Browse daily feed'}</button></div>`
 }
+
+function appendBatch(size=batchSize){
+ const end=Math.min(shown+size,filtered.length)
+ if(shown>=end)return
+ $('#list').insertAdjacentHTML('beforeend',filtered.slice(shown,end).map(card).join(''))
+ shown=end
+ $('#feedEnd').innerHTML=shown<filtered.length?
+  `<button class="outlined" data-act="more">Show more papers${icon('down')}</button>`:
+  `<span>End of list · ${shown.toLocaleString()} paper${shown===1?'':'s'}</span><button data-act="top">Back to top${icon('up')}</button>`
+}
+// Only typeset the next batch as the reader approaches the bottom.
+// The button remains usable by keyboard and assistive technology.
+const observer=new IntersectionObserver(entries=>{
+ if(entries.some(entry=>entry.isIntersecting))appendBatch()
+},{root:$('#scroller'),rootMargin:'0px 0px 950px 0px'})
+observer.observe($('#feedEnd'))
 function render(reset=true){
  if(!state?.profile)return
- const scroll=$('#scroller'), top=scroll.scrollTop
+ const scroll=$('#scroller'), top=scroll.scrollTop, count=reset?batchSize:Math.max(shown,batchSize)
+ shown=0
+ cursor=-1
+ state.papers.forEach((p,i)=>p.rank=i+1)
  findPapers()
  header()
- const start=page*PAGE, end=Math.min(start+PAGE,filtered.length)
- $('#list').innerHTML=filtered.length?filtered.slice(start,end).map(card).join(''):empty()
- $('#pages').innerHTML=filtered.length>PAGE?`<button class="outlined" data-act="prev" ${page?'':'disabled'}>${icon('left')}Previous</button><span>${start+1}–${end} of ${filtered.length} &nbsp; · &nbsp; Page ${page+1} of ${Math.ceil(filtered.length/PAGE)}</span><button class="outlined" data-act="next" ${end>=filtered.length?'disabled':''}>Next${icon('right')}</button>`:''
- cursor=-1
+ $('#list').innerHTML=filtered.length?'':empty()
+ $('#feedEnd').replaceChildren()
+ appendBatch(count)
  scroll.scrollTop=reset?0:top
 }
 function repaint(node,p){
@@ -198,7 +245,7 @@ function repaint(node,p){
  if(y<$('#scroller').getBoundingClientRect().top-50) newNode.scrollIntoView({block:'nearest'})
 }
 function resetFilters(){
- page=0; subject=''; filter=''; $('#query').value=''; expandedCards.clear(); authors.clear(); reasons.clear()
+ subject=''; filter=''; $('#query').value=''; expandedCards.clear(); authors.clear(); reasons.clear()
 }
 async function load(to=library, day=state?.day, reset=true){
  const token=++revision
@@ -226,7 +273,7 @@ async function sync(automatic=false){
   else await load(library,'',false)
   if(!automatic){
    toast(result.count?`Ranked ${result.count} papers for ${daystr(result.date,{month:'long',day:'numeric'})}.`:'No new papers. Your previous edition is still available.')
-   if(library==='daily'){page=0;render()}
+   if(library==='daily')render()
   }
  }catch(e){await load(library,state.day,false);failure(e)}
  finally{loading=false;$('#refresh').classList.remove('busy');$('#refresh').disabled=false}
@@ -250,6 +297,55 @@ function modal(title,body,actions=''){
   <div class="modalbody">${body}</div><div class="modalfoot"><div class="error" role="alert"></div>${actions||'<button class="outlined" data-act="close">Done</button>'}</div>`
  if(!$('#dialog').open)$('#dialog').showModal()
 }
+
+let fetchingHistory=false
+function catchupDialog(days=historyDays()){
+ const previous=state.catchup
+ modal('Catch up',`<div class="formrow">
+  <label for="days">Days to include</label>
+  <div class="inline ranges"><input type="number" id="days" min="1" max="${state.maxCatchupDays}" step="1" required value="${days}">
+   ${[3,7,14,30].map(n=>`<button data-act="range" class="outlined" data-value="${n}">${n} days</button>`).join('')}
+  </div>
+  <div class="hint" id="rangeHint" aria-live="polite"></div></div>
+  <div class="note">Folio ranks public submissions across all ${state.prefs.categories.length} followed subject${state.prefs.categories.length===1?'':'s'}, including cross-listings. Each paper appears once.</div>
+  <p>Dates refer to original submissions, including today in UTC. New submissions appear only after arXiv makes them public. Large searches can take a few minutes.</p>
+  ${previous?`<button class="recent" data-act="previousSearch">${icon('history')}Open last search · ${rangeLabel(previous)}${icon('right')}</button>`:''}`,
+  `<button class="outlined" data-act="close">Cancel</button><button class="primary" data-act="fetchHistory">Find papers</button>`)
+ $('#days').addEventListener('input',rangeHint)
+ rangeHint()
+ $('#days').select()
+}
+function rangeHint(){
+ const days=$('#days').valueAsNumber
+ const last=new Date(), first=new Date(last)
+ const valid=Number.isInteger(days)&&$('#days').validity.valid
+ if(valid)first.setUTCDate(last.getUTCDate()-days+1)
+ $('#rangeHint').textContent=valid?`${rangeLabel({first:first.toISOString().slice(0,10),last:last.toISOString().slice(0,10)})} · UTC`:`Enter 1 to ${state.maxCatchupDays} whole days.`
+ $('[data-act=fetchHistory]').disabled=!valid
+ for(const button of document.querySelectorAll('.ranges button'))button.setAttribute('aria-pressed',String(Number(button.dataset.value)===days))
+}
+async function fetchHistory(days){
+ if(changing||fetchingHistory)return
+ fetchingHistory=true
+ changing=true
+ modal('Catch up',`<div class="inline progress" role="status">${icon('sync')}<div><h3>Checking ${days===1?'today’s submissions':`the past ${days} days`}…</h3><p>Folio is fetching and ranking papers. Large searches can take a few minutes.</p></div></div>`,
+  '<button class="outlined" data-act="close">Cancel</button>')
+ try{
+  const result=await api('catchup',{days})
+  if(!result.cancelled)await load('catchup','')
+  $('#dialog').close()
+ }catch(e){
+  catchupDialog(days)
+  failure(e)
+ }finally{
+  fetchingHistory=false
+  changing=false
+ }
+}
+$('#dialog').addEventListener('cancel',e=>{
+ if(fetchingHistory){e.preventDefault();action('close').catch(failure)}
+})
+
 function profileHead(p){
  return `<div class="inline profilehead"><span class="avatar">${initials(p.name)}</span><div><h3>${esc(p.name)}</h3><p>${esc(p.provider)} · ${p.works.length} publications</p></div></div>${p.note?`<div class="note">${esc(p.note)}</div>`:''}`
 }
@@ -308,20 +404,20 @@ async function configure(categoriesOnly){
  const prefs=categoriesOnly?{...state.prefs,categories:staged,seeds:state.prefs.seeds.map(s=>s.id)}:{
    authors:lines('#authors'),topics:lines('#topics',/[\n,]/),seeds:lines('#seeds'),half_life:Number($('#years').value),categories:state.prefs.categories,model:$('#model').value
  }
- const result=await api('configure',{prefs,day:state.day})
+ const result=await api('configure',{prefs,library,day:state.day})
  $('#dialog').close()
  generated.clear()
  await load(categoriesOnly?'daily':library,categoriesOnly?'':state.day)
- if(result.refresh||!state.days.length)await sync()
+ if(result.refresh||(!state.days.length&&library==='daily'))await sync()
  else toast(categoriesOnly?'Subjects saved.':'Ranking updated.')
 }
 async function mark(node,p,act){
  const m=state.marks[p.id]||{saved:false,vote:0}, field=act==='save'?'saved':'vote'
  const value=act==='save'?Number(!m.saved):act==='like'?(m.vote===1?0:1):(m.vote===-1?0:-1)
- await api('mark',{id:p.id,day:p.date,field,value})
+ await api('mark',{library,id:p.id,day:p.date,field,value})
  state.marks[p.id]={...m,[field]:value}
  if(field=='vote'){
-  toast(value?'Feedback saved for future rankings.':'Feedback removed.',library==='daily'?'rerank':'','Rerank now')
+  toast(value?'Feedback saved for future rankings.':'Feedback removed.',(library==='daily'||library==='catchup')?'rerank':'','Rerank now')
  }else toast(value?'Saved to your library.':'Removed from saved papers.')
  if(library==='saved'&&field==='saved'&&!value||library==='feedback'&&field==='vote'&&!value){
   state.papers=state.papers.filter(q=>q.id!==p.id);render(false)
@@ -343,27 +439,36 @@ async function withBusy(button,fn){
 }
 function toggle(set,id){if(set.has(id))set.delete(id);else set.add(id)}
 async function action(act,b){
+ if(fetchingHistory&&act!=='close')return
  const v=b?.dataset.value
  const node=b?.closest('.card')
  const p=node?filtered.find(p=>p.rank===Number(node.dataset.rank)):null
  if(!act)return
  $('#toast').classList.remove('show')
- if(act==='close')return $('#dialog').close()
+ if(act==='close'){
+  if(!fetchingHistory)return $('#dialog').close()
+  $('.progress h3').textContent='Cancelling…'
+  return api('cancelCatchup')
+ }
  if(act==='profile')return profile()
  if(act==='preview')return withBusy(b,preview)
  if(act==='activate')return withBusy(b,()=>selectResearcher('activate',{source:v}))
  if(!state?.profile)return
  switch(act){
   case 'daily':case 'saved':case 'feedback':return load(act,'')
-  case 'refresh':return sync()
+  case 'catchup':return catchupDialog()
+  case 'range':$('#days').value=v;return rangeHint()
+  case 'fetchHistory':return fetchHistory($('#days').valueAsNumber)
+  case 'previousSearch':$('#dialog').close();return load('catchup','')
+  case 'refresh':return library==='catchup'?fetchHistory(historyDays()):sync()
   case 'search':$('#query').focus();$('#query').select();return
-  case 'category':subject=subject===v?'':v;page=0;sidebar();return render()
-  case 'clearSubject':subject='';page=0;sidebar();return render()
+  case 'category':subject=subject===v?'':v;sidebar();return render()
+  case 'clearSubject':subject='';sidebar();return render()
   case 'clear':resetFilters();sidebar();return render()
-  case 'filter':filter=v;page=0;return render()
+  case 'filter':filter=v;return render()
   case 'mode':mode=v;expandedCards.clear();return render()
-  case 'prev':if(page>0){page--;render()}return
-  case 'next':if((page+1)*PAGE<filtered.length){page++;render()}return
+  case 'more':return appendBatch()
+  case 'top':$('#scroller').scrollTop=0;$('#list .focused')?.classList.remove('focused');cursor=-1;return
   case 'older':case 'newer':return load('daily',state.days[state.days.indexOf(state.day)+(act==='older'?1:-1)])
   case 'expand':toggle(expandedCards,p.id);return repaint(node,p)
   case 'authors':toggle(authors,p.id);return repaint(node,p)
@@ -376,7 +481,7 @@ async function action(act,b){
   case 'removeCat':staged=staged.filter(c=>c!==v);return chips()
   case 'apply':case 'applySubjects':return withBusy(b,()=>configure(act==='applySubjects'))
   case 'rerank':return withBusy(null,async()=>{
-   await api('rerank',{day:state.day});await load(library,state.day);toast('Ranking updated.')
+   await api('rerank',{library,day:state.day});await load(library,state.day);toast('Ranking updated.')
   })
   case 'scan':return withBusy(b,async()=>{
    const models=await api('models')
@@ -386,7 +491,7 @@ async function action(act,b){
   case 'summary':return withBusy(b,async()=>{
    if(generated.has(p.id))generated.delete(p.id)
    else{
-    const result=await api('summary',{id:p.id,day:p.date})
+    const result=await api('summary',{library,id:p.id,day:p.date})
     generated.set(p.id,result.answer)
     if(mode==='compact'){mode='abstract';render(false)}
    }
@@ -405,26 +510,28 @@ document.addEventListener('change',e=>{
  if(e.target.id==='edition')load('daily',e.target.value).catch(failure)
  if(e.target.id==='researcher')withBusy(null,()=>selectResearcher('switch',{target:Number(e.target.value)})).catch(failure)
 })
-$('#query').addEventListener('input',()=>{page=0;render()})
+$('#query').addEventListener('input',()=>{render()})
 document.addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||e.ctrlKey)return
  if($('#dialog').open){
+  if(e.target.id==='days'&&e.key==='Enter')$('[data-act=fetchHistory]').click()
   if(e.target.id==='source'&&e.key==='Enter')$('[data-act=preview]').click()
   return
  }
  if(e.target.matches('input,select,textarea')){
-  if(e.key==='Escape'){$('#query').value='';$('#query').blur();page=0;render()}
+  if(e.key==='Escape'){$('#query').value='';$('#query').blur();render()}
   return
  }
- const nodes=[...document.querySelectorAll('.card')]
+ const nodes=$('#list').children
  if(e.key==='/'){e.preventDefault();return window.shortcut('search')}
- if(!nodes.length)return
+ if(!filtered.length)return
  if(e.key==='j'||e.key==='k'){
+  if(e.key==='j'&&cursor+1===shown)appendBatch()
   nodes[cursor]?.classList.remove('focused')
   cursor=Math.min(nodes.length-1,Math.max(0,cursor+(e.key==='j'?1:-1)))
   nodes[cursor].classList.add('focused')
   nodes[cursor].scrollIntoView({block:'nearest'})
- }else if(e.key==='ArrowRight'||e.key==='ArrowLeft')window.shortcut(e.key==='ArrowRight'?'next':'prev')
+ }else if(e.key==='ArrowRight'||e.key==='ArrowLeft')$('#scroller').scrollBy(0,$('#scroller').clientHeight*(e.key==='ArrowRight' ? .9 : -.9))
  else if(nodes[cursor]){
   const act={s:'save',i:'like',x:'dislike',a:'expand',w:'why'}[e.key]
   if(act)nodes[cursor].querySelector(`[data-act=${act}]`).click()
@@ -436,4 +543,3 @@ $('#waves').innerHTML=Array.from({length:20},(_,i)=>`<path d="M-10 ${45+3.1*i} C
 load().then(()=>{if(state.due)sync(true)}).catch(e=>{
  $('#list').innerHTML=`<div class="empty"><h2>Couldn’t open Folio</h2><p>${esc(e.message)}</p></div>`
 })
-

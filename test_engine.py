@@ -117,6 +117,84 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(len(self.ask()["papers"]),1)
         self.assertEqual(len(self.ask(day=ISSUE["date"])["papers"]),2)
 
+    def search(self, papers, days=3, warnings=()):
+        class Clock(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 2, 2, 0, 15, tzinfo=tz)
+
+        with patch.object(engine.dt, "datetime", Clock), patch.object(time, "sleep"), \
+                patch.object(engine.feeds, "history", return_value=dict(papers=papers, warnings=warnings)) as fetch:
+            self.ask("catchup", days=days)
+            if days == 3:
+                fetch.assert_called_once_with(["hep-ph"], "2026-01-31", "2026-02-02")
+        return self.ask(library="catchup")
+
+    def test_catchup_is_one_ranking_separate_from_daily_editions(self):
+        daily = self.ask()
+        older = paper("2601.99887", "Muon neutrino oscillations", "2026-01-31")
+        search = self.search([ALSO, older, older, dict(PAPER, date="2026-01-30"),
+                              dict(PROFILE["works"][0], date="2026-02-01")])
+        self.assertEqual([p["id"] for p in search["papers"]], [older["id"], ALSO["id"]])
+        self.assertEqual(search["catchup"]["first"], "2026-01-31")
+        self.assertEqual(search["catchup"]["last"], "2026-02-02")
+        for field in ("papers", "days", "checked", "warning"):
+            self.assertEqual(self.ask()[field], daily[field])
+        self.assertEqual(self.search([], days=1)["papers"], [])
+        self.assertEqual(self.ask()["catchup"]["first"], "2026-02-02")
+
+    def test_catchup_marks_seeds_and_profile_isolation(self):
+        older = paper("2601.99887", "Axion couplings", "2026-01-31")
+        before = self.search([older, PAPER])
+        self.ask("mark", library="catchup", field="saved", value=1, id=older["id"])
+        self.ask("mark", library="catchup", field="vote", value=1, id=older["id"])
+        with patch.object(engine, "summarize", return_value={"answer":"OK"}) as summarize:
+            self.ask("summary", library="catchup", id=older["id"])
+            self.assertEqual(summarize.call_args.args[0]["id"], older["id"])
+        cfg = self.ask()["prefs"]
+        cfg["seeds"] = [older["id"]]
+        with patch.object(engine.feeds, "lookup", side_effect=AssertionError):
+            self.ask("configure", library="catchup", prefs=cfg)
+        seeded = self.ask(library="catchup")
+        def score(result):
+            return next(p["score"] for p in result["papers"] if p["id"] == older["id"])
+        self.assertGreater(score(seeded), score(before))
+        self.ask("rerank", library="catchup")
+        self.assertEqual(self.ask(library="catchup")["papers"], seeded["papers"])
+        engine.activate(self.db, dict(PROFILE, source="Another researcher"))
+        self.assertIsNone(self.ask()["catchup"])
+        with self.assertRaises(ValueError):
+            self.ask(library="catchup")
+        self.ask("switch", target=1)
+        self.assertEqual(len(self.ask(library="catchup")["papers"]), 2)
+        cfg.update(categories=["hep-ex"])
+        self.ask("configure", prefs=cfg)
+        self.assertIsNone(self.ask()["catchup"])
+        self.assertEqual(self.ask(library="saved")["papers"][0]["id"], older["id"])
+        self.assertEqual(self.ask(library="feedback")["papers"][0]["id"], older["id"])
+
+    def test_catchup_retries_and_cancellation_keep_results(self):
+        self.search([PAPER])
+        retry = self.search([ALSO], warnings=["partial"])
+        self.assertEqual(retry["catchup"]["warning"], "partial")
+        self.assertEqual(len(retry["papers"]), 2)
+        with patch.object(time, "sleep"), patch.object(engine.feeds, "history", side_effect=ValueError("offline")):
+            with self.assertRaisesRegex(ValueError, "offline"):
+                self.ask("catchup", days=7)
+        with patch.object(engine, "store_catchup", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.search([], days=1)
+        self.assertEqual(self.ask(library="catchup")["papers"], retry["papers"])
+        self.assertEqual(self.ask()["catchup"], retry["catchup"])
+
+    def test_catchup_validation(self):
+        with patch.object(engine.feeds, "history") as fetch:
+            for days in (0, -1, 31, 1.5, True, None, "3"):
+                with self.assertRaises(ValueError):
+                    self.ask("catchup", days=days)
+            fetch.assert_not_called()
+        self.assertEqual(self.search([PAPER], days=30)["catchup"]["first"], "2026-01-04")
+
     def test_local_summary_only(self):
         cfg=dict(model="local",topics=["muon"])
         with patch.object(engine,"ollama",return_value={"models":[{"name":"a:cloud"},{"name":"local"}]}):

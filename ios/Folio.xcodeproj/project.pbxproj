@@ -1,0 +1,128 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		CF1100000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1620; LastUpgradeCheck = 1620; };
+			buildConfigurationList = CF1100000000000000000002;
+			developmentRegion = en;
+			knownRegions = (en, Base,);
+			mainGroup = CF1100000000000000000003;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = CF1100000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (CF1100000000000000000005 /* Folio */,);
+		};
+		CF1100000000000000000003 = {
+			isa = PBXGroup;
+			children = (CF1100000000000000000010 /* Folio.xcconfig */, CF1100000000000000000006 /* Folio */, CF1100000000000000000004 /* Products */,);
+			sourceTree = "<group>";
+		};
+		CF1100000000000000000006 /* Folio */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Folio;
+			sourceTree = "<group>";
+		};
+		CF1100000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (CF1100000000000000000007 /* Folio.app */,);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		CF1100000000000000000007 /* Folio.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Folio.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		CF1100000000000000000005 /* Folio */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CF1100000000000000000008;
+			buildPhases = (
+				CF1100000000000000000009 /* Sources */,
+				CF110000000000000000000A /* Frameworks */,
+				CF110000000000000000000B /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (CF1100000000000000000006 /* Folio */,);
+			name = Folio;
+			packageProductDependencies = ();
+			productName = Folio;
+			productReference = CF1100000000000000000007 /* Folio.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CF1100000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CF110000000000000000000A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CF110000000000000000000B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CF1100000000000000000002 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (CF110000000000000000000C /* Debug */, CF110000000000000000000D /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CF1100000000000000000008 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (CF110000000000000000000E /* Debug */, CF110000000000000000000F /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CF110000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CF1100000000000000000010;
+			buildSettings = {
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		CF110000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CF1100000000000000000010;
+			buildSettings = {
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		CF110000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {};
+			name = Debug;
+		};
+		CF110000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {};
+			name = Release;
+		};
+		CF1100000000000000000010 /* Folio.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Folio.xcconfig;
+			sourceTree = SOURCE_ROOT;
+		};
+	};
+	rootObject = CF1100000000000000000001 /* Project object */;
+}

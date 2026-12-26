@@ -201,15 +201,28 @@ def rank(papers, works, *, topics, authors, seeds, feedback, half_life):
     refs = [(p, "work") for p in works] + [(p, "seed") for p in seeds]
     refs += [(p, "like" if p["vote"] > 0 else "dislike") for p in feedback if p.get("vote")]
     ids = [_id(p) for p, _ in refs]
-    raw = [_features(p) for p, _ in refs] + [_features(p) for p in papers]
-    df = Counter(t for doc in raw for t in doc)
+    # A month can span tens of thousands of abstracts. Always retain the
+    # reference vectors, but reconstruct large candidate sets one at a time
+    # after computing global frequencies, preserving the same score scale.
+    ref_features = [_features(p) for p, _ in refs]
+    cached = [_features(p) for p in papers] if len(papers) <= 1000 else None
+    def candidates():
+        return iter(cached) if cached is not None else map(_features, papers)
+
+    df = Counter(t for doc in ref_features for t in doc)
+    df.update(t for doc in candidates() for t in doc)
     # Damp singleton phrases: a document's many unique phrases should not
     # swamp the handful of concepts it actually shares with other papers.
-    idf = {t: min(4.0, 1 + math.log((len(raw) + 1) / (n + 1)))
-           * (0.36 if t in _WEAK or (" " in t and n == 1) else 1.0)
-           for t, n in df.items()}
-    vectors = [_unit({t: x * idf[t] for t, x in doc.items()}) for doc in raw]
-    del raw
+    size = len(refs) + len(papers)
+    for t, n in df.items():
+        df[t] = min(4.0, 1 + math.log((size + 1) / (n + 1))) * (
+            0.36 if t in _WEAK or (" " in t and n == 1) else 1.0)
+
+    def vector(doc):
+        return _unit({t: x * df[t] for t, x in doc.items()})
+
+    vectors = [vector(doc) for doc in ref_features]
+    del ref_features
     postings = defaultdict(list)
     center, categories, colleagues = Counter(), Counter(), Counter()
     occurrences = Counter()
@@ -321,5 +334,5 @@ def rank(papers, works, *, topics, authors, seeds, feedback, half_life):
         score = round(100 * (1 - math.exp(-1.35 * max(0, points))))
         return points, dict(p, score=score, reasons=reasons, related=related, digest=digest)
 
-    results = [recommend(p, v) for p, v in zip(papers, vectors[len(refs):])]
+    results = [recommend(p, vector(doc)) for p, doc in zip(papers, candidates())]
     return [p for _, p in sorted(results, key=lambda row: row[0], reverse=True)]

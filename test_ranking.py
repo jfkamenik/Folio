@@ -46,6 +46,14 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(ranked[0]["id"], "2")
         self.assertNotIn("Brown", str(ranked[1]["reasons"]))
 
+    def test_long_range_uses_one_global_ranking(self):
+        candidates = [paper(str(i), "Stellar clusters") for i in range(1100)]
+        candidates.append(paper("last", "Muon showers and jets"))
+        results = ordered(candidates, works=[self.jets])
+        self.assertEqual(results[0]["id"], "last")
+        self.assertEqual(len(results), len(candidates))
+        self.assertEqual(results[1]["score"], results[-1]["score"])
+
     def test_recurring_coauthor(self):
         works = [paper(pid, "Lorentz symmetry", authors=["H. Brown"]) for pid in ("a", "b")]
         result = ordered([self.stars, dict(self.jets, authors=["Henry Brown"])], works)

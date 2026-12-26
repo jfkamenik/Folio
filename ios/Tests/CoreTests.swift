@@ -1,0 +1,153 @@
+import Foundation
+
+private let day = try! Date("2024-03-01T04:30:00Z", strategy: .iso8601)
+
+private func atom(_ id: String, start: Int = 0, count: Int = 1) -> Data {
+    Data("""
+    <feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
+      <opensearch:totalResults>\(count)</opensearch:totalResults>
+      <opensearch:startIndex>\(start)</opensearch:startIndex>
+      <title>Example’s articles on arXiv</title>
+      <entry><title>Paper \(id)</title><id>http://arxiv.org/abs/\(id)v3</id>
+        <published>2024-02-29T04:31:00Z</published><updated>2024-03-22T04:31:00Z</updated>
+        <category term="cs.LG"/><author><name>Test Author</name></author>
+        <summary>Signal &amp; noise</summary></entry>
+    </feed>
+    """.utf8)
+}
+
+private let rss = Data("""
+<rss xmlns:dc="example" xmlns:arxiv="arxiv"><channel>
+  <pubDate>Fri, 1 Mar 2024 00:00:00 -0500</pubDate>
+  <item><arxiv:announce_type>replace</arxiv:announce_type></item>
+  <item>
+    <title>Stars</title><link>https://arxiv.org/abs/2402.00001</link>
+    <category>cs.LG</category><dc:creator>Test Author (Foo, Bar), Second Author</dc:creator>
+    <description><![CDATA[arXiv:2402.00001 Announce Type: cross
+    Abstract: Stars in space.]]></description>
+  </item>
+</channel></rss>
+""".utf8)
+
+@main
+struct CoreTests {
+    static func main() async throws {
+        try await feeds()
+        try await profiles()
+        try ranking()
+        try await storage()
+        print("Folio for iPhone · all core checks passed")
+    }
+
+    static func feeds() async throws {
+        let range = Subjects.interval(days: 3, now: day)
+        let query = Subjects.query(["cs", "math.MP"], range: range)
+        precondition(query.contains("cat:cs.*") && query.contains("cat:math-ph"))
+        precondition(query.contains("submittedDate:[202402280000 TO 202403012359]"))
+        let alias = Paper(id: "1", title: "Test", categories: ["math-ph"])
+        precondition(Subjects.matches(alias, in: Subjects.expanded(["math.MP"])))
+        let service = Arxiv { url in
+            if url.host == "rss.arxiv.org" { return rss }
+            precondition(url.host == "export.arxiv.org")
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
+            let offset = Int(items.first { $0.name == "start" }!.value!)!
+            return atom(offset == 0 ? "2402.00001" : "2402.00002", start: offset, count: 2)
+        }
+        let daily = try await service.daily(["cs.LG"])
+        precondition(daily.papers.count == 1)
+        precondition(daily.papers[0].abstract == "Stars in space.")
+        precondition(daily.papers[0].authors == ["Test Author", "Second Author"])
+        let history = try await service.catchUp(["cs.LG"], days: 2, now: day) { _ in }
+        precondition(history.papers.map(\.id) == ["2402.00002", "2402.00001"])
+        precondition(history.papers.first?.abstract == "Signal & noise")
+        let broken = Arxiv { _ in atom("2402.00001", start: 0, count: 2) }
+        do {
+            _ = try await broken.catchUp(["cs.LG"], days: 2, now: day) { _ in }
+            preconditionFailure("An overlapping page should be rejected")
+        } catch is FolioError {}
+        do {
+            _ = try await service.catchUp(["cs.LG"], days: 1, now: day) { _ in }
+            preconditionFailure("An out-of-range entry should be rejected")
+        } catch is FolioError {}
+    }
+
+    static func profiles() async throws {
+        let scholar = "https://scholar.google.com/citations?user=mock123&hl=en"
+        let parsed = try Source(scholar)
+        precondition(parsed == .scholar("mock123"))
+        precondition((try? Source("https://malformed.invalid/?user=mock123")) == nil)
+        let service = Arxiv { url in
+            if url.host == "scholar.google.com" {
+                return Data("""
+                <div id="gsc_prf_in">Test Author</div><tr class="gsc_a_tr">
+                <td><a class="gsc_a_at" href="#">Paper 2402.00001</a></td>
+                <td class="gsc_a_y"><span>2024</span></td></tr>
+                """.utf8)
+            }
+            return atom("2402.00001")
+        }
+        let profile = try await service.profile(scholar)
+        precondition(profile.name == "Test Author" && profile.suggested == ["cs.LG"])
+        let latin = Arxiv { url in
+            if url.host != "scholar.google.com" { return atom("2402.00001") }
+            return """
+            <div id="gsc_prf_in">Test André</div><tr><a class="gsc_a_at">Étude</a>
+            <td class="gsc_a_y">2024</td></tr>
+            """.data(using: .isoLatin1)!
+        }
+        let accented = try await latin.profile(scholar)
+        precondition(accented.name == "Test André" && accented.works[0].title == "Étude")
+        let author = try await service.profile("https://arxiv.org/a/example_s_1.html")
+        precondition(author.name == "Example" && author.works.count == 1)
+        let references = try await service.references("https://arxiv.org/pdf/2402.00001v2.pdf", existing: [])
+        precondition(references.map(\.id) == ["2402.00001"])
+    }
+
+    static func ranking() throws {
+        let old = Paper(id: "old", title: "Tidal mass ratios", date: day.addingTimeInterval(-12 * 31_557_600))
+        let new = Paper(id: "new", title: "Solar wind flares", date: day)
+        let tidal = Paper(id: "2", title: "Tidal mass")
+        let solar = Paper(id: "1", title: "Solar wind", authors: ["Test Author"])
+        var prefs = Settings(profile: Profile(source: "", name: "Test", works: [old, new]))
+        let result = try Ranking.rank([old, new, tidal, solar], settings: prefs, marks: [:], now: day)
+        precondition(result.map(\.id) == ["1", "2"] && !result[0].reasons.isEmpty)
+        prefs = Settings(topics: "tidal mass")
+        let thematic = try Ranking.rank([solar, tidal], settings: prefs, marks: [:])
+        precondition(thematic.first?.id == "2")
+        prefs = Settings(authors: "test author")
+        let following = try Ranking.rank([solar, tidal], settings: prefs, marks: [:])
+        precondition(following.first?.id == "1")
+        let votes = ["new": Mark(paper: new, vote: 1), "old": Mark(paper: old, vote: -1)]
+        let learned = try Ranking.rank([solar, tidal], settings: Settings(), marks: votes)
+        precondition(learned.first?.id == "1" && learned.last?.score == 0)
+        let penalty = try Ranking.rank([solar, tidal], settings: Settings(), marks: ["old": votes["old"]!])
+        precondition(penalty.first?.id == "1")
+        let same = try Ranking.rank([solar], settings: Settings(), marks: ["1": Mark(paper: solar, vote: 1)])
+        precondition(same[0].score == 0)
+    }
+
+    static func storage() async throws {
+        var state = Library(settings: Settings(categories: ["cs.LG"]))
+        let database = Storage(folder: URL(fileURLWithPath: CommandLine.arguments[1]))
+        let paper = Paper(id: "2402.00001", title: "Offline")
+        state.update(paper, vote: nil)
+        state.update(paper, vote: 1)
+        state.update(paper, vote: 1)
+        precondition(state.marks[paper.id]?.saved == true && state.marks[paper.id]?.vote == 0)
+        state.checked = day
+        state.daily = Edition(papers: [paper], date: day)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        precondition(!state.shouldCheck(at: day, calendar: calendar))
+        precondition(state.shouldCheck(at: day.addingTimeInterval(10800), calendar: calendar))
+        try await database.save(state.daily!, categories: state.settings.categories)
+        try await database.save(state, revision: 2)
+        try await database.save(Library(), revision: 1)
+        let loaded = try await database.load()
+        precondition(loaded.marks[paper.id]?.saved == true && loaded.daily?.papers.count == 1)
+        state.settings.categories = ["cs.CV"]
+        try await database.save(state, revision: 3)
+        let changed = try await database.load()
+        precondition(changed.daily == nil)
+    }
+}

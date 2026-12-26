@@ -6,6 +6,8 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
     private var window: NSWindow!
     private var web: WKWebView!
     private let worker = DispatchQueue(label: "org.folio.worker", qos: .userInitiated)
+    private var catchupProcess: Process?
+    private var cancelling = false
     private var status: NSStatusItem!
     private var lastChange: Date?
     private var monitor: Timer?
@@ -84,6 +86,7 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
         let file = menu("File")
         file.addItem(item("Show Daily Feed", #selector(showFeed), "1"))
         file.addItem(item("Show Saved Papers", #selector(saved), "2"))
+        file.addItem(item("Catch Up…", #selector(catchUp), "3"))
         file.addItem(item("Refresh arXiv", #selector(refresh), "r"))
         file.addItem(.separator())
         file.addItem(item("Close Window", #selector(NSWindow.performClose(_:)), "w"))
@@ -107,6 +110,7 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
         let quick = NSMenu()
         quick.addItem(item("Open Folio", #selector(openWindow)))
         quick.addItem(item("Daily Feed", #selector(showFeed)))
+        quick.addItem(item("Catch Up…", #selector(catchUp)))
         quick.addItem(item("Saved Papers", #selector(saved)))
         quick.addItem(item("Refresh arXiv", #selector(refresh)))
         quick.addItem(.separator())
@@ -119,11 +123,11 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
         let visible = NSScreen.main?.visibleFrame.size ?? NSSize(width:1300,height:890)
         let size = NSSize(width:min(1170,visible.width-40),height:min(854,visible.height-44))
         window = NSWindow(contentRect:NSRect(origin:.zero,size:size),
-                          styleMask:[.titled,.closable,.resizable,.miniaturizable,.fullSizeContentView],
+                          styleMask:[.titled,.closable,.resizable,.miniaturizable],
                           backing:.buffered,defer:false)
         window.title = "Folio"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
+        // Keep the native drag region outside the web view's hit-testing area.
+        window.isMovable = true
         window.backgroundColor = NSColor(calibratedWhite:0.97,alpha:1)
         window.appearance = NSAppearance(named:.aqua)
         window.isReleasedWhenClosed = false
@@ -161,6 +165,9 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
         if !flag { openWindow() }
         return true
     }
+    func applicationWillTerminate(_ notification: Notification) {
+        if let running = catchupProcess, running.isRunning { running.interrupt() }
+    }
     func windowDidBecomeKey(_ notification: Notification) { checkForChanges() }
     @objc private func checkForChanges() {
         let path = (ProcessInfo.processInfo.environment["FOLIO_HOME"] ??
@@ -177,6 +184,7 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
     }
     @objc func preferences() { send("preferences") }
     @objc func showFeed() { send("daily") }
+    @objc func catchUp() { send("catchup") }
     @objc func saved() { send("saved") }
     @objc func refresh() { send("refresh") }
     @objc func search() { send("search") }
@@ -209,6 +217,14 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
             replyHandler("{}",nil)
             return
         }
+        if request["op"] as? String == "cancelCatchup" {
+            cancelling = true
+            if let running = catchupProcess, running.isRunning { running.interrupt() }
+            replyHandler("{}", nil)
+            return
+        }
+        let isCatchup = request["op"] as? String == "catchup"
+        if isCatchup { cancelling = false }
         let script = resources.appendingPathComponent("engine.py")
         worker.async {
             do {
@@ -221,11 +237,19 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
                 try process.run()
                 try input.fileHandleForWriting.write(contentsOf:data)
                 try input.fileHandleForWriting.close()
+                if isCatchup {
+                    DispatchQueue.main.async {
+                        self.catchupProcess = process
+                        if self.cancelling && process.isRunning { process.interrupt() }
+                    }
+                }
                 let result = output.fileHandleForReading.readDataToEndOfFile()
                 process.waitUntilExit()
                 let text = String(data:result, encoding:.utf8)
                 DispatchQueue.main.async {
-                    if process.terminationStatus==0, let text=text, !text.isEmpty { replyHandler(text,nil) }
+                    if isCatchup { self.catchupProcess = nil }
+                    if isCatchup && self.cancelling { replyHandler("{\"result\":{\"cancelled\":true}}", nil) }
+                    else if process.terminationStatus==0, let text=text, !text.isEmpty { replyHandler(text,nil) }
                     else { replyHandler(nil,"The Folio worker stopped. Check the Python installation and reopen Folio.") }
                 }
             } catch {
@@ -235,7 +259,15 @@ final class FolioApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
     }
 
     #if QA
+    func windowDidMove(_ notification: Notification) {
+        print("Window moved to", window.frame.origin)
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        precondition(window.isMovable && window.styleMask.contains(.titled))
+        precondition(!window.styleMask.contains(.fullSizeContentView))
+        precondition(window.frame.height > webView.frame.height)
+        print("Window opened at", window.frame.origin)
         guard let folder=ProcessInfo.processInfo.environment["FOLIO_QA"] else { return }
         let url=URL(fileURLWithPath:folder)
         let tests=(try? String(contentsOf:url.appendingPathComponent("steps.txt"),encoding:.utf8)) ?? ""
