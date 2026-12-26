@@ -2,18 +2,26 @@
 
 A standalone SwiftUI reader for **iOS 17 or later**. The phone downloads public arXiv metadata, ranks it locally and keeps the latest daily feed, the last catch-up and your library available offline. It works independently of the Mac app. No Python, server or API key is required.
 
+<p>
+  <img src="Screenshots/Feed.png" alt="Ranked feed on iPhone 16" width="29%">
+  <img src="Screenshots/Explanation.png" alt="Paper abstract with the recommendation expanded" width="29%">
+  <img src="Screenshots/CatchUp.png" alt="Choosing 14 days in dark mode with larger text on iPhone SE" width="35%">
+</p>
+
+*iOS 18.3.1 Simulator with a fictional researcher and simulated papers.*
+
 ## Run from source
 
 This is an Xcode project. An App Store or TestFlight download is not available.
 
 1. Clone the [Folio repository](https://github.com/jfkamenik/Folio). Open [Folio.xcodeproj](Folio.xcodeproj) on a Mac with Xcode 16 or newer and the iOS platform installed.
-2. Select the **Folio** scheme. To try it locally, choose an installed iPhone simulator and press **⌘R**. If Xcode has no simulator devices, install an iOS runtime in Xcode Settings.
+2. Select the **Folio** scheme. To try it locally, choose an installed iPhone simulator and press **⌘R**. If Xcode has no simulator devices, install an iOS runtime in Xcode Settings or run `xcodebuild -downloadPlatform iOS`. Check the result with `xcrun simctl list runtimes`.
 3. To run on your iPhone, select the **Folio** target under **Signing & Capabilities**. Choose your own development team and a unique bundle identifier. Connect your iPhone, select it as the destination and press **⌘R**. Follow Xcode’s prompts for device trust and Developer Mode. The repository contains no team identity, credentials or signing profiles.
 
 ## Read and personalize
 
 - **Start with subjects** or paste a public Google Scholar URL, arXiv author URL or full name. Tap **Preview publications**, uncheck unrelated records and choose **Use profile**. An arXiv author page helps distinguish namesakes. If Scholar declines a request, try the other options. Check the suggested subjects before starting.
-- **Feed** scrolls continuously. Search titles, authors, IDs and abstracts, or filter by subject. Tap a paper to read its abstract, inspect ranking reasons, open the arXiv page or PDF, or share its link. The app shows source TeX in abstracts.
+- **Feed** scrolls continuously. Search titles, authors, IDs and abstracts, or filter by subject. Tap a paper to read its abstract, inspect ranking reasons, open the arXiv page or PDF, or share its link. Single-letter math variables such as `$B$` appear in italics. More complex equations retain their original TeX.
 - **Catch up** downloads public papers originally submitted to your subjects over 1–30 UTC calendar dates, including today. For example, on March 1 in a leap year, three days starts on February 28. arXiv may announce papers after their submission date. Keep the app open during a large request. Canceling or an incomplete download leaves the previous edition intact. Use the **Daily** and **Catch up** switch to go back and forth.
 - **Refresh** by pulling down on either list. Folio checks for the daily RSS announcement when opened or brought to the foreground after 07:15 local time. If no check has run yet, opening it earlier can fetch the previous edition. There is no scheduled background job on iPhone.
 - **Tune feed** with the sliders button. Adjust the publication half-life, enter comma-separated topics, list followed authors by full name or add up to 20 reference arXiv IDs or links, one per line. Tap **Apply**. Revisit this screen to refresh the profile. Changing subjects starts a new daily feed and clears the displayed catch-up.
@@ -35,7 +43,9 @@ From the repository root, run the dependency-free Swift checks on macOS with Xco
 ios/test.sh
 ```
 
-The checks use synthetic RSS, Atom and Scholar fixtures and temporary storage. They test profile import, stable IDs, UTC date boundaries, pagination, invalid responses, ranking, feedback, refresh timing and persistence.
+The checks use synthetic RSS, Atom and Scholar fixtures and temporary storage. They test profile import, math formatting, stable IDs, UTC date boundaries, pagination, invalid responses, ranking, feedback, refresh timing and persistence.
+
+For a visual regression check, run the app on a regular iPhone and an iPhone SE with larger text in dark mode. Save and rate the same paper. Check that the score, date and both status icons fit, then open the paper and expand its ranking explanation. In **Catch up**, select 14 and 30 days. Both digits should stay together and **Find papers** should remain visible while you scroll.
 
 For an unsigned build with the full iOS platform and simulator runtime installed, run
 

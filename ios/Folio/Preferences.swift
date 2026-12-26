@@ -9,6 +9,7 @@ struct Preferences: View {
     @State private var error: String?
     @State private var review = false
     @Environment(Reader.self) private var reader
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     let firstRun: Bool
 
@@ -25,7 +26,7 @@ struct Preferences: View {
                 if firstRun {
                     VStack(alignment: .leading, spacing: 12) {
                         Image(systemName: "book.pages.fill")
-                            .font(.largeTitle).foregroundStyle(.indigo)
+                            .font(.largeTitle).foregroundStyle(Color.folioAccent)
                         Text("Your daily arXiv").font(.system(.title, design: .serif, weight: .bold))
                         Text("Choose subjects to start reading. Add your publications or topics to put the closest matches first.")
                             .foregroundStyle(.secondary)
@@ -38,9 +39,12 @@ struct Preferences: View {
                     NavigationLink {
                         SubjectsPicker(selection: $draft.categories)
                     } label: {
-                        HStack {
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading))
+                            : AnyLayout(HStackLayout())
+                        layout {
                             Label("Subjects", systemImage: "square.grid.2x2")
-                            Spacer()
+                            if !typeSize.isAccessibilitySize { Spacer() }
                             Text(draft.categories.isEmpty ? "Choose" : "\(draft.categories.count) selected")
                                 .foregroundStyle(.secondary)
                         }
@@ -180,7 +184,7 @@ private struct Review: View {
                         HStack(alignment: .top) {
                             Image(systemName: excluded.contains(paper.id) ? "circle" : "checkmark.circle.fill")
                             VStack(alignment: .leading) {
-                                Text(paper.title).foregroundStyle(.primary)
+                                Text(paper.title.paperText).foregroundStyle(.primary)
                                 if let year = paper.publicationYear {
                                     Text(year).font(.caption).foregroundStyle(.secondary)
                                 }

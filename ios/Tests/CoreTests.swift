@@ -32,6 +32,11 @@ private let rss = Data("""
 @main
 struct CoreTests {
     static func main() async throws {
+        let variables = "Search for $B$ and $μ$ mesons".paperText
+        precondition(String(variables.characters) == "Search for B and μ mesons")
+        precondition(variables.runs.filter { $0.inlinePresentationIntent == .emphasized }.count == 2)
+        let equations = #"Keep $B_s$, $$x$$, \$a$, $E=mc^2$ and $100."#
+        precondition(String(equations.paperText.characters) == equations)
         try await feeds()
         try await profiles()
         try ranking()

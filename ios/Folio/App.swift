@@ -1,5 +1,14 @@
 import SwiftUI
 
+extension Color {
+    // Indigo needs a lighter shade on dark list cells and tinted score badges.
+    static let folioAccent = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.73, green: 0.71, blue: 1, alpha: 1)
+            : UIColor(red: 0.30, green: 0.26, blue: 0.69, alpha: 1)
+    })
+}
+
 @main
 struct FolioApp: App {
     @State private var reader = Reader()
@@ -26,7 +35,7 @@ struct FolioApp: App {
                 }
             }
             .environment(reader)
-            .tint(.indigo)
+            .tint(.folioAccent)
             .task { await reader.start() }
             .onChange(of: phase) { _, new in
                 if new == .active { Task { await reader.check() } }
@@ -37,6 +46,7 @@ struct FolioApp: App {
 
 struct Feed: View {
     @Environment(Reader.self) private var reader
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     @State private var catchUp = false
     @State private var preferences = false
@@ -99,7 +109,8 @@ struct Feed: View {
                 }
                 .buttonStyle(.borderless)
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
+                .listRowSeparator(.hidden)
                 if items.isEmpty && reader.status == nil {
                     if !query.isEmpty || subject != nil {
                         ContentUnavailableView.search(text: query.isEmpty ? (subject ?? "") : query)
@@ -114,8 +125,11 @@ struct Feed: View {
                     }
                 }
                 let personalized = reader.personalized
-                ForEach(items) { item in PaperRow(item: item, showScore: personalized) }
+                Section {
+                    ForEach(items) { item in PaperRow(item: item, showScore: personalized) }
+                }
             }
+            .listSectionSpacing(0)
             .navigationTitle("Folio")
             .searchable(text: $query, prompt: "Search papers or authors")
             .scrollDismissesKeyboard(.immediately)
@@ -136,7 +150,7 @@ struct Feed: View {
             }
             .sheet(isPresented: $catchUp) {
                 CatchUp(days: reader.library.history?.days ?? 7)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
             }
             .onChange(of: reader.library.settings.categories) { subject = nil }
         }
@@ -145,6 +159,7 @@ struct Feed: View {
 
 private struct CatchUp: View {
     @State var days: Int
+    @ScaledMetric private var presetWidth: CGFloat = 34
     @Environment(Reader.self) private var reader
     @Environment(\.dismiss) private var dismiss
 
@@ -153,21 +168,35 @@ private struct CatchUp: View {
             Form {
                 Section {
                     Stepper("Past \(days) \(days == 1 ? "day" : "days")", value: $days, in: 1...30)
-                    HStack {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: max(44, presetWidth)))]) {
                         ForEach([1, 3, 7, 14, 30], id: \.self) { choice in
-                            Button("\(choice)") { days = choice }
-                                .buttonStyle(.bordered)
-                                .tint(days == choice ? .indigo : .secondary)
-                                .frame(maxWidth: .infinity)
+                            Button { days = choice } label: {
+                                Text("\(choice)").monospacedDigit()
+                                    .fixedSize().frame(maxWidth: .infinity, minHeight: 44)
+                                    .background(days == choice ? Color.folioAccent.opacity(0.14)
+                                                : Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(days == choice ? Color.folioAccent : Color.primary)
+                            .accessibilityLabel(choice == 1 ? "1 day" : "\(choice) days")
+                            .accessibilityAddTraits(days == choice ? .isSelected : [])
                         }
                     }
                 } footer: {
                     Text("Original submissions in your subjects, including today in UTC. arXiv may not have made the newest papers public yet. Keep Folio open while it downloads.")
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
                 Button {
                     reader.begin(days: days)
                     dismiss()
-                } label: { Text("Find papers").frame(maxWidth: .infinity).bold() }
+                } label: {
+                    Text("Find papers").frame(maxWidth: .infinity).bold()
+                        .foregroundStyle(Color(uiColor: .systemBackground))
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .padding(.horizontal).padding(.vertical, 8).background(.bar)
             }
             .navigationTitle("Catch up")
             .navigationBarTitleDisplayMode(.inline)
@@ -194,14 +223,18 @@ private struct Saved: View {
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
                 if marks.isEmpty {
                     ContentUnavailableView(rated ? "No feedback here" : "No bookmarks here",
                                            systemImage: rated ? "hand.thumbsup" : "bookmark",
                                            description: Text(rated ? "Rate papers to steer your rankings." :
                                                                 "Save papers in your feed for offline reading."))
                 }
-                ForEach(marks) { mark in PaperRow(item: Recommendation(paper: mark.paper), showScore: false) }
+                Section {
+                    ForEach(marks) { mark in PaperRow(item: Recommendation(paper: mark.paper), showScore: false) }
+                }
             }
+            .listSectionSpacing(12)
             .navigationTitle("Library")
             .searchable(text: $query, prompt: "Search papers or authors")
         }

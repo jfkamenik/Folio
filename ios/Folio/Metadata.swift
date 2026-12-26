@@ -10,6 +10,28 @@ extension String {
 
     var cleaned: String { split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 
+    // Display unambiguous single-letter variables without the TeX delimiters.
+    // Keep compound equations verbatim so no mathematical meaning is lost.
+    private static let inlineVariable = try! NSRegularExpression(
+        pattern: #"(?<![\\$])\$([A-Za-zΑ-Ωα-ω])\$(?!\$)"#)
+
+    var paperText: AttributedString {
+        guard contains("$") else { return AttributedString(self) }
+        var result = AttributedString()
+        var start = startIndex
+        for match in Self.inlineVariable.matches(in: self, range: NSRange(startIndex..., in: self)) {
+            guard let whole = Range(match.range, in: self),
+                  let letter = Range(match.range(at: 1), in: self) else { continue }
+            result += AttributedString(self[start..<whole.lowerBound])
+            var variable = AttributedString(self[letter])
+            variable.inlinePresentationIntent = .emphasized
+            result += variable
+            start = whole.upperBound
+        }
+        result += AttributedString(self[start...])
+        return result
+    }
+
     var paperID: String? {
         cleaned.capture(#"^(?:(?:https?://)?(?:www\.)?arxiv\.org/(?:abs|pdf|html)/|arxiv:\s*)?(\d{2}(?:0[1-9]|1[0-2])\.\d{4,5}|[a-z-]+/\d{7})(?:v[1-9]\d*)?(?:\.pdf)?/?(?:[?#].*)?$"#)?.lowercased()
     }

@@ -5,6 +5,32 @@ struct PaperRow: View {
     var showScore = true
     @Environment(Reader.self) private var reader
 
+    @ViewBuilder private var score: some View {
+        if showScore {
+            Text("\(item.score) pts").fontWeight(.semibold)
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .foregroundStyle(Color.folioAccent)
+                .background(Color.folioAccent.opacity(0.13), in: Capsule())
+        }
+    }
+
+    @ViewBuilder private var metadata: some View {
+        Text(item.paper.categories.first ?? "arXiv")
+        if let date = item.paper.date {
+            Text(date.formatted(Date.FormatStyle(timeZone: .gmt).month().day()))
+        }
+    }
+
+    @ViewBuilder private func indicators(_ mark: Mark?) -> some View {
+        if let mark {
+            if mark.vote != 0 {
+                Image(systemName: mark.vote > 0 ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
+                    .accessibilityLabel(mark.vote > 0 ? "Interesting" : "Less relevant")
+            }
+            if mark.saved { Image(systemName: "bookmark.fill").accessibilityLabel("Saved") }
+        }
+    }
+
     var body: some View {
         let paper = item.paper
         let mark = reader.library.marks[item.id]
@@ -12,32 +38,30 @@ struct PaperRow: View {
             PaperDetail(item: item, showScore: showScore)
         } label: {
             VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    if showScore {
-                        Text("\(item.score) pts").fontWeight(.semibold)
-                            .padding(.horizontal, 7).padding(.vertical, 3)
-                            .foregroundStyle(.indigo)
-                            .background(.indigo.opacity(0.13), in: Capsule())
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        score
+                        metadata
+                        Spacer()
+                        indicators(mark)
                     }
-                    Text(paper.categories.first ?? "arXiv")
-                    if let date = paper.date {
-                        Text(date.formatted(Date.FormatStyle(timeZone: .gmt).month().day()))
-                    }
-                    Spacer()
-                    if let mark {
-                        if mark.vote != 0 {
-                            Image(systemName: mark.vote > 0 ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
-                                .accessibilityLabel(mark.vote > 0 ? "Interesting" : "Less relevant")
+                    VStack(alignment: .leading, spacing: 6) {
+                        if showScore || mark != nil {
+                            HStack {
+                                score
+                                Spacer()
+                                indicators(mark)
+                            }
                         }
-                        if mark.saved { Image(systemName: "bookmark.fill").accessibilityLabel("Saved") }
+                        HStack { metadata }
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary)
-                Text(paper.title).font(.system(.headline, design: .serif))
+                .font(.caption).foregroundStyle(.primary.opacity(0.66))
+                Text(paper.title.paperText).font(.system(.headline, design: .serif))
                 if !paper.byline.isEmpty {
-                    Text(paper.byline).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(paper.byline).font(.caption).foregroundStyle(.primary.opacity(0.66)).lineLimit(2)
                 }
-                Text(paper.abstract).font(.subheadline).lineLimit(3).foregroundStyle(.secondary)
+                Text(paper.abstract.paperText).font(.subheadline).lineLimit(3).foregroundStyle(.primary.opacity(0.79))
             }
             .padding(.vertical, 8)
         }
@@ -65,8 +89,8 @@ private struct PaperDetail: View {
         let mark = reader.library.marks[paper.id]
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(paper.categories.joined(separator: "  ·  ")).font(.caption.bold()).foregroundStyle(.indigo)
-                Text(paper.title).font(.system(.title2, design: .serif, weight: .bold)).textSelection(.enabled)
+                Text(paper.categories.joined(separator: "  ·  ")).font(.caption.bold()).foregroundStyle(Color.folioAccent)
+                Text(paper.title.paperText).font(.system(.title2, design: .serif, weight: .bold)).textSelection(.enabled)
                 if !paper.authors.isEmpty {
                     Text(allAuthors ? paper.authors.joined(separator: ", ") : paper.byline)
                         .font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
@@ -77,17 +101,17 @@ private struct PaperDetail: View {
                 if showScore {
                     DisclosureGroup("\(item.score) points · Why this paper?") {
                         VStack(alignment: .leading, spacing: 10) {
-                            ForEach(item.reasons, id: \.self) { reason in Text(reason) }
+                            ForEach(item.reasons, id: \.self) { reason in Text(reason.paperText) }
                             Text("Points measure affinity with your publications and interests. They are not probabilities.")
                                 .foregroundStyle(.secondary)
                         }
                         .font(.subheadline).padding(.top, 6)
                     }
                     .padding(12)
-                    .background(.indigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color.folioAccent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
                 }
                 Text("Abstract").font(.headline)
-                Text(paper.abstract).lineSpacing(5).textSelection(.enabled)
+                Text(paper.abstract.paperText).lineSpacing(5).textSelection(.enabled)
                 HStack {
                     Link("arXiv record", destination: paper.url)
                     Spacer()
