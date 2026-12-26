@@ -8,5 +8,6 @@ __pycache__/
 *.pkg
 .venv/
 .env
+API.txt
 dist/
 build/

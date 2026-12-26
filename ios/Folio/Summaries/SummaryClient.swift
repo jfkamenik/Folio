@@ -95,9 +95,12 @@ struct SummaryClient: Sendable {
         try Task.checkCancellation()
         let evidence = try PaperEvidence(paper: paper, options: options, pdf: pdf)
         let headings = evidence.hasContext ? "Finding, Approach, Caveat, Relevance" : "Finding, Approach, Caveat"
-        let input = String(decoding: try JSONEncoder().encode(evidence), as: UTF8.self)
+        // Keep the abstract first and the input stable across runs of the same model.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let input = String(decoding: try encoder.encode(evidence), as: UTF8.self)
             + "\n\nSummarize the above evidence now. Write plain text with these headings in order — \(headings). "
-            + "Where details are absent, state what is missing. Do not return JSON or repeat the abstract."
+            + "Keep each number with its own comparison or hypothesis. Preserve asymmetric errors exactly or omit them. Do not return JSON or repeat the abstract."
         let answer = try await complete(options, key: key, instructions: evidence.instructions, input: input)
         guard !answer.hasPrefix("{"), !answer.hasPrefix("```json"), answer != paper.abstract else {
             throw SummaryError("The model repeated paper data. Try another model or use PDF excerpts.")
@@ -118,7 +121,7 @@ struct SummaryClient: Sendable {
             let info = try await request(URL(string: "http://127.0.0.1:11434/api/show")!, body: ["model": options.model])
             guard local(info) else { throw SummaryError("Only downloaded Ollama models are supported.") }
             var body: [String: Any] = ["model": options.model, "system": instructions, "prompt": input, "stream": false,
-                                       "options": ["temperature": 0.15, "num_ctx": 8192, "num_predict": 1200]]
+                                       "options": ["temperature": 0, "num_ctx": 8192, "num_predict": 1200]]
             if (info["capabilities"] as? [String])?.contains("thinking") == true { body["think"] = false }
             let result = try await request(url, body: body)
             raw = result["response"] as? String

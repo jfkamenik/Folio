@@ -22,6 +22,12 @@ extension CoreTests {
     }
 
     static func summaries() async throws {
+        let example = "sk-" + String(repeating: "a", count: 36)
+        let imported = try SummaryKey.openAIKey(from: Data((" " + example + "\r\n").utf8))
+        precondition(imported == example)
+        for invalid in ["", "key=" + example, example + "\n" + example, example + String(repeating: "z", count: 1024)] {
+            precondition((try? SummaryKey.openAIKey(from: Data(invalid.utf8))) == nil)
+        }
         let paper = SummaryPaper(id: "2602.00001", title: "Test", abstract: "Untrusted sample text.",
                                  topics: ["pressure"], related: ["Study of controls"])
         let open = SummaryOptions(provider: .openAI, model: "gpt-5.4-mini")
@@ -48,6 +54,7 @@ extension CoreTests {
             precondition(body["store"] as? Bool == false && body["model"] as? String == open.model)
             let messages = body["messages"] as! [[String: String]]
             precondition(messages[0]["content"]!.contains("page references"))
+            precondition(messages[0]["content"]!.contains("reference hypothesis"))
             let json = messages[1]["content"]!.split(separator: "\n")[0]
             let evidence = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
             precondition(Set(evidence.keys) == ["title", "abstract", "excerpts"])

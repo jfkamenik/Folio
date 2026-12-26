@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import UniformTypeIdentifiers
+#endif
 
 struct SummarySettings: View {
     let scope: String
@@ -83,7 +86,13 @@ struct SummarySettings: View {
                         Button("Remove saved key", role: .destructive) { removing = true }
                     }
                     if draft.provider == .openAI {
-                        Link("Manage OpenAI API keys", destination: URL(string: "https://platform.openai.com/api-keys")!)
+                        HStack {
+                            Link("Manage OpenAI API keys", destination: URL(string: "https://platform.openai.com/api-keys")!)
+                            #if os(macOS)
+                            Spacer()
+                            Button("Import key file…", action: importKey)
+                            #endif
+                        }
                     }
                 }
             } footer: {
@@ -152,6 +161,22 @@ struct SummarySettings: View {
         status = ""
         hasKey = draft.provider.usesKey && SummaryKey(scope, draft).exists
     }
+
+    #if os(macOS)
+    private func importKey() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.message = "Choose a text file containing one OpenAI API key. Save to store it in Keychain."
+        panel.prompt = "Import"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let file = try FileHandle(forReadingFrom: url)
+            defer { try? file.close() }
+            key = try SummaryKey.openAIKey(from: file.read(upToCount: 1025) ?? Data())
+        } catch let error as SummaryError { failure(error) }
+        catch { failure(SummaryError("Couldn’t open this key file. Check its permissions.")) }
+    }
+    #endif
 
     private func failure(_ error: Error) {
         status = error.localizedDescription

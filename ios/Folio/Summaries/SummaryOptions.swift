@@ -93,6 +93,17 @@ struct SummaryKey {
     let service: String
     let account: String
 
+    static func openAIKey(from data: Data) throws -> String {
+        guard data.count <= 1024, let text = String(data: data, encoding: .utf8) else {
+            throw SummaryError("Choose a small UTF-8 text file containing one OpenAI API key.")
+        }
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.range(of: #"^sk-[A-Za-z0-9_-]{30,}\z"#, options: .regularExpression) != nil else {
+            throw SummaryError("The file must contain only one OpenAI API key.")
+        }
+        return value
+    }
+
     init(_ scope: String, _ options: SummaryOptions) {
         service = (Bundle.main.bundleIdentifier ?? "org.folio.arxiv-reader") + "." + scope
         account = options.provider.rawValue + " " + options.destination

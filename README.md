@@ -93,13 +93,17 @@ The current source adds on-demand summaries on Mac and iPhone. The published 1.1
 
 | Provider | Setup |
 | --- | --- |
-| OpenAI | Enter a personal [API key](https://platform.openai.com/api-keys). The suggested model is [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini). You can change the model ID to one available to your API account. |
+| OpenAI | Enter a personal [API key](https://platform.openai.com/api-keys). On Mac, **Import key file…** loads a small UTF-8 text file containing only the key. Choose **Save** to store it in Keychain. The suggested model is [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini). You can change the model ID to one available to your API account. |
 | OpenAI compatible | Enter the full HTTPS Chat Completions URL, such as `https://example.org/v1/chat/completions`, and the server’s model ID. Use the key field for bearer authentication, or leave it empty for a server without authentication. Mac also accepts `http://127.0.0.1:PORT/v1/chat/completions` for local servers. Redirects and URLs containing credentials, query strings or fragments are rejected. |
 | Ollama on this Mac | Start [Ollama](https://docs.ollama.com/quickstart) with a downloaded text model, click **Scan models** and choose one. Folio checks for remote models and uses only the local Ollama service on `127.0.0.1:11434`. Existing Ollama profiles retain their model and abstract-only input. |
+
+For a local test, start Ollama and run `ollama pull qwen3.5:4b` in Terminal. The [model](https://ollama.com/library/qwen3.5:4b) takes about 4 GB of disk space. Choose **Ollama on this Mac → Scan models**, select `qwen3.5:4b`, then **Test connection** and **Save**. You can [disable Ollama’s cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) separately. Check statistical comparisons carefully. A model can confuse evidence for a signal with disagreement with a theoretical prediction.
 
 **What gets shared.** Select an endpoint you trust. A summary sends the title and abstract to that provider. PDF mode also fetches the latest PDF from arXiv and extracts text on your device. It selects passages from up to 100 pages, favoring results, methods and limitations. The provider receives up to 24,000 characters of those passages (8,000 for Ollama), with PDF page numbers. Images, tables and equations can be lost during extraction. If the PDF is unavailable or unreadable, **Try abstract only** makes a separate request using the shorter input. Folio never generates summaries during refresh, scrolling or ranking.
 
 **Research context** adds up to 12 priority topics and three matched titles. It is off by default for hosted providers. The app does not attach your profile, votes, library or full PDF. The paper text itself can include author names. API keys stay in the device’s Keychain and are used for their configured endpoint. Enter a replacement and save, or choose **Remove saved key** to delete it immediately. Switching to **Off** keeps the key available for later use. Provider retention policies apply to submitted text.
+
+Importing a key leaves the original file in place. Keep credentials outside repositories and shared folders. Folio reads a key file only when you choose it in the import dialog.
 
 **Revisit a summary** by switching between **Abstracts** and **AI summaries** on Mac, or **Abstract** and **AI summary** in the iPhone paper view. Generated text stays in memory during the session. Changing settings clears it. **Clear summary** discards one answer so you can request a new one. On Mac, **Excerpts** still shows a selected sentence and local matching clues offline.
 
