@@ -13,7 +13,7 @@ if [ -e "$base/bin/folio-arxiv" ] && [ "$(readlink "$base/bin/folio-arxiv" || tr
     exit 1
 fi
 mkdir -p "$app" "$base/bin" "$unit" "$desktop" "$icon"
-cp -R engine.py feeds.py profiles.py ranking.py ui linux folio-arxiv "$app/"
+cp -R engine.py feeds.py profiles.py ranking.py LICENSE ui linux folio-arxiv "$app/"
 ln -sfn ../share/folio-arxiv/folio-arxiv "$base/bin/folio-arxiv"
 cp "linux/$id.svg" "$icon/"
 # Quote and escape the absolute path according to the desktop entry specification.

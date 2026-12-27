@@ -34,7 +34,7 @@ Description: Personal arXiv reader for researchers
 def stage(folder):
     # Only package explicit runtime files. Never copy a checkout or user state wholesale.
     (folder / "linux").mkdir(parents=True)
-    for name in ("engine.py", "feeds.py", "profiles.py", "ranking.py"):
+    for name in ("engine.py", "feeds.py", "profiles.py", "ranking.py", "LICENSE"):
         shutil.copyfile(ROOT / name, folder / name)
     for name in ("folio.py", "summaries.py", "settings.py", *DESKTOP, *UNITS):
         shutil.copyfile(ROOT / "linux" / name, folder / "linux" / name)

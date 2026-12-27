@@ -10,7 +10,7 @@ mkdir -p "$resources/ui/katex/fonts"
 cp ui/folio.css ui/folio.js ui/index.html "$resources/ui/"
 cp ui/katex/{LICENSE,katex.min.js,katex.min.css} "$resources/ui/katex/"
 cp ui/katex/fonts/KaTeX_*.woff2 "$resources/ui/katex/fonts/"
-cp engine.py feeds.py profiles.py ranking.py schedule.py Folio.icns "$resources/"
+cp engine.py feeds.py profiles.py ranking.py schedule.py Folio.icns LICENSE "$resources/"
 opts=(-module-cache-path "${TMPDIR:-/private/tmp}/folio-module-cache")
 sources=(Folio.swift SummaryBridge.swift ios/Folio/Summaries/*.swift)
 if [[ ${1:-} == --qa ]]; then

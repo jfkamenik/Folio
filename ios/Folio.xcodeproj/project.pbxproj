@@ -20,8 +20,18 @@
 		};
 		CF1100000000000000000003 = {
 			isa = PBXGroup;
-			children = (CF1100000000000000000010 /* Folio.xcconfig */, CF1100000000000000000006 /* Folio */, CF1100000000000000000004 /* Products */,);
+			children = (CF1100000000000000000010 /* Folio.xcconfig */, CF1100000000000000000011 /* LICENSE */, CF1100000000000000000006 /* Folio */, CF1100000000000000000004 /* Products */,);
 			sourceTree = "<group>";
+		};
+		CF1100000000000000000011 /* LICENSE */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = ../LICENSE;
+			sourceTree = "<group>";
+		};
+		CF1100000000000000000012 /* LICENSE in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = CF1100000000000000000011 /* LICENSE */;
 		};
 		CF1100000000000000000006 /* Folio */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -73,7 +83,7 @@
 		CF110000000000000000000B /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = ();
+			files = (CF1100000000000000000012 /* LICENSE in Resources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		CF1100000000000000000002 = {

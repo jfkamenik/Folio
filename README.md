@@ -143,4 +143,8 @@ The `--preview` flag includes the build number in the installer filename so loca
 - `node --check ui/folio.js` checks the JavaScript syntax if you have Node installed. The optional `bash build.sh --qa` build adds a test driver for WKWebView snapshots. Keep QA builds and their temporary libraries separate from your main library.
 - Set `FOLIO_HOME` to an isolated directory for tests. The benchmark accepts two JSON files from `profiles.import_profile` and `feeds.fetch` via `python3 -B test_ranking.py --benchmark profile.json feed.json`. Keep personal data outside the repository.
 
-Folio is an independent reader. It uses arXiv metadata and bundles KaTeX 0.19.1 with its [MIT license](ui/katex/LICENSE). Please report reproducible problems in [Issues](https://github.com/jfkamenik/Folio/issues) without attaching your private library or credentials.
+Folio is an independent reader that uses arXiv metadata. Please report reproducible problems in [Issues](https://github.com/jfkamenik/Folio/issues) without attaching your private library or credentials.
+
+## License
+
+Folio is available under the [MIT License](LICENSE). The Mac and Linux apps also bundle KaTeX 0.19.1 under its [own MIT license](ui/katex/LICENSE).
