@@ -2,7 +2,11 @@
 
 Folio opens in a native GTK window and uses WebKitGTK for the reader. Linux and Mac share the interface, math typesetting, Python ranking engine, SQLite library format and arXiv requests. The Linux app keeps its own library on this computer.
 
-![Folio on Ubuntu with a fictional researcher and simulated papers](Feed.png)
+![Folio on Ubuntu with a fictional researcher and simulated papers][linux-preview]
+
+[Open full-size screenshot][linux-preview]
+
+[linux-preview]: https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/linux/Feed.png
 
 ## Install
 

@@ -6,9 +6,11 @@
 
 **[Linux installer · 1.2.1 (.deb)](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb)** · [Portable archive](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux.tar.gz) · [Linux setup](linux/README.md) · [Linux release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2.1)
 
-![Folio showing three ranked papers, subject filters and abstract previews](Folio-preview.png)
+![Folio showing three ranked papers, subject filters and abstract previews][mac-preview]
 
-*Example screen with a fictional researcher and simulated papers.*
+*Example screen with a fictional researcher and simulated papers.* [Open full-size screenshot][mac-preview]
+
+[mac-preview]: https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/Folio-preview.png
 
 ## Install the standalone Mac app
 

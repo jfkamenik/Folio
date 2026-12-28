@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -41,7 +42,11 @@ def stage(folder):
     for name in ("folio-arxiv", "install.sh"):
         shutil.copyfile(ROOT / "linux" / name, folder / name)
         (folder / name).chmod(0o755)
-    for name in ("linux/README.md", "linux/Feed.png", "ui/index.html", "ui/folio.js", "ui/folio.css",
+    # The packaged guide can display the bundled screenshot even when offline.
+    guide = (ROOT / "linux/README.md").read_text(encoding="utf-8")
+    guide = re.sub(r"^\[linux-preview\]: .+$", "[linux-preview]: Feed.png", guide, flags=re.MULTILINE)
+    (folder / "linux/README.md").write_text(guide, encoding="utf-8")
+    for name in ("linux/Feed.png", "ui/index.html", "ui/folio.js", "ui/folio.css",
                  "ui/katex/LICENSE", "ui/katex/katex.min.js", "ui/katex/katex.min.css",
                  "ui/katex/fonts/KaTeX_*.woff2"):
         paths = list(ROOT.glob(name))

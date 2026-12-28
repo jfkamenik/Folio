@@ -23,6 +23,8 @@ dpkg-deb --extract "$stable" "$work/deb"
 diff -r "$work/preview" "$work/deb"
 tar -xzf "$work/stable/$label.tar.gz" -C "$work"
 app="$work/deb/usr/share/folio-arxiv"
+grep -Fqx '[linux-preview]: Feed.png' "$app/linux/README.md"
+cmp linux/Feed.png "$app/linux/Feed.png"
 desktop-file-validate "$work/deb/usr/share/applications/org.folio.ArxivReader.desktop"
 test "$(dpkg-deb --field "$stable" Architecture)" = all
 test -z "$(find "$work" \( -name API.txt -o -name '*.sqlite' -o -name '*.pyc' \) -print)"

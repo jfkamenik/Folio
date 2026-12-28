@@ -3,10 +3,12 @@
 One SwiftUI project builds a reader for **iOS 17 or later** and **macOS 14 or later**. Each device downloads public arXiv metadata, ranks it locally and keeps the latest daily feed, the last catch-up and your library available offline. Reading and ranking work without Python, a Folio account or an API key.
 
 <p>
-  <img src="Screenshots/Feed.png" alt="Ranked feed on iPhone 16" width="29%">
-  <img src="Screenshots/Explanation.png" alt="Paper abstract with the recommendation expanded" width="29%">
-  <img src="Screenshots/CatchUp.png" alt="Choosing 14 days in dark mode with larger text on iPhone SE" width="35%">
+  <img src="https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/Feed.png" alt="Ranked feed on iPhone 16" width="29%">
+  <img src="https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/Explanation.png" alt="Paper abstract with the recommendation expanded" width="29%">
+  <img src="https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/CatchUp.png" alt="Choosing 14 days in dark mode with larger text on iPhone SE" width="35%">
 </p>
+
+Open full size — [Ranked feed](https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/Feed.png) · [Ranking explanation](https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/Explanation.png) · [Catch up](https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/CatchUp.png)
 
 *The iPhone previews use fictional researchers and simulated papers.*
 
