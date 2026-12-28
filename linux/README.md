@@ -14,15 +14,24 @@ Folio 1.2.1 for Linux targets **Ubuntu 24.04** and compatible desktops with Pyth
 
 ### Ubuntu and Debian package
 
-Download the [Debian package](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb) and its [SHA-256 checksum](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb.sha256) into the same folder. In that folder, run the following commands. The first command should report `OK` before you install.
+Download the [Debian package](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb) and its [SHA-256 checksum](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb.sha256) into the same folder. Open a terminal there and paste the whole block. It verifies a temporary copy, lets APT read it without changing your folder permissions, then removes the copy. If verification fails, installation stops.
 
 ```sh
-sha256sum -c Folio-1.2.1-linux_all.deb.sha256
-sudo apt install ./Folio-1.2.1-linux_all.deb
-folio-arxiv
+(
+  set -e
+  pkg=Folio-1.2.1-linux_all.deb
+  tmp=$(mktemp -d /tmp/folio.XXXXXXXXXX)
+  trap 'rm -f "$tmp/$pkg"; rmdir "$tmp"' EXIT
+  install -m 644 "$pkg" "$tmp/"
+  (cd "$tmp" && sha256sum -c -) < "$pkg.sha256"
+  chmod 711 "$tmp"
+  sudo apt install "$tmp/$pkg"
+)
 ```
 
-Open **Folio** from the desktop application menu on subsequent launches. If the daily timer is unavailable immediately after installation, run `systemctl --user daemon-reload` and reopen the menu.
+Open **Folio** from the application menu or run `folio-arxiv`. If the daily timer is unavailable immediately after installation, run `systemctl --user daemon-reload` and reopen the menu.
+
+**Already saw an `_apt` permission warning?** APT can fall back to reading the package as root when its download account cannot access a private folder. Check with `dpkg-query -W -f='${Status} ${Version}\n' folio-arxiv`. If it prints `install ok installed 1.2.1`, you're done. Otherwise, use the commands above. Leave your home folder permissions and APT settings unchanged.
 
 ### Portable archive
 

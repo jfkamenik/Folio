@@ -25,6 +25,36 @@ tar -xzf "$work/stable/$label.tar.gz" -C "$work"
 app="$work/deb/usr/share/folio-arxiv"
 grep -Fqx '[linux-preview]: Feed.png' "$app/linux/README.md"
 cmp linux/Feed.png "$app/linux/Feed.png"
+# Exercise the published install block without granting privileges or changing the host.
+(
+    umask 077
+    mkdir "$work/Private Downloads"
+    cp "$stable" "$stable.sha256" "$work/Private Downloads/"
+    awk '/^### Ubuntu and Debian package$/ {section=1}
+         section && /^```sh$/ {code=1; next}
+         code && /^```$/ {exit}
+         code' "$app/linux/README.md" > "$work/install-deb.sh"
+    cd "$work/Private Downloads"
+    sudo() {
+        echo "$3" > ../apt-input
+        test "$1 $2" = "apt install"
+        test "$#" = 3
+        [[ "$3" == /tmp/folio.*/Folio-*_all.deb ]]
+        test "$(stat -c %a "${3%/*}")" = 711
+        test "$(stat -c %a "$3")" = 644
+        cmp "${3##*/}" "$3"
+    }
+    export -f sudo
+    bash -u ../install-deb.sh
+    test -s ../apt-input
+    test ! -e "$(dirname "$(cat ../apt-input)")"
+    test "$(stat -c %a .)" = 700
+    test "$(stat -c %a "${stable##*/}")" = 600
+    rm ../apt-input
+    echo corrupt >> "${stable##*/}"
+    if bash -u ../install-deb.sh > ../checksum.log 2>&1; then exit 1; fi
+    test ! -e ../apt-input
+)
 desktop-file-validate "$work/deb/usr/share/applications/org.folio.ArxivReader.desktop"
 test "$(dpkg-deb --field "$stable" Architecture)" = all
 test -z "$(find "$work" \( -name API.txt -o -name '*.sqlite' -o -name '*.pyc' \) -print)"

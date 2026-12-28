@@ -31,7 +31,7 @@ cd ~/Downloads && shasum -a 256 -c Folio-1.2-macOS-universal.pkg.sha256
 
 ## Run on Linux
 
-On Ubuntu 24.04, download the **.deb** above and run `sudo apt install ./Folio-1.2.1-linux_all.deb` in the download directory. Open **Folio** in the application menu. See the [Linux installation guide](linux/README.md) for checksums, portable installation, building from source and the optional 07:15 systemd timer.
+On Ubuntu 24.04, follow the [Debian package instructions](linux/README.md#ubuntu-and-debian-package) to verify and install Folio from a private Downloads folder. Open **Folio** in the application menu. The [Linux guide](linux/README.md) also covers portable installation, building from source and the optional 07:15 systemd timer.
 
 The Linux reader shares the Mac feed, ranking and keyboard navigation. Use Ctrl in place of ⌘. Choose **AI summaries** in the sidebar for OpenAI, compatible endpoints or a local Ollama model.
 
