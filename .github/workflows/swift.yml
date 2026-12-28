@@ -1,0 +1,29 @@
+name: Native reader tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'LICENSE', '.github/workflows/swift.yml']
+  pull_request:
+    paths: ['ios/**', 'LICENSE', '.github/workflows/swift.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  swift:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run offline Swift tests
+        run: ios/test.sh
+      - name: Check both debug targets
+        run: |
+          for platform in iOS macOS; do
+            xcodebuild -quiet -project ios/Folio.xcodeproj -scheme Folio -configuration Debug \
+              -destination "generic/platform=$platform" CODE_SIGNING_ALLOWED=NO build
+          done
