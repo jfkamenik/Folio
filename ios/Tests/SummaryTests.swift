@@ -31,6 +31,12 @@ extension CoreTests {
         let paper = SummaryPaper(id: "2602.00001", title: "Test", abstract: "Untrusted sample text.",
                                  topics: ["pressure"], related: ["Study of controls"])
         let open = SummaryOptions(provider: .openAI, model: "gpt-5.4-mini")
+        precondition(open.sharingNotice(abstractOnly: false).contains("PDF excerpts"))
+        precondition(!open.sharingNotice(abstractOnly: true).contains("PDF"))
+        precondition(!open.sharingNotice(abstractOnly: false).contains("topics"))
+        var personalized = open
+        personalized.personalize = true
+        precondition(personalized.sharingNotice(abstractOnly: true).contains("priority topics and matched paper titles"))
         let config = try JSONEncoder().encode(open)
         precondition(!String(decoding: config, as: UTF8.self).lowercased().contains("key"))
         let old = SummaryOptions.load("test-\(UUID())", legacyModel: "local")

@@ -3,7 +3,11 @@ import Observation
 
 @MainActor @Observable
 final class Reader {
+    #if os(macOS)
+    static let summaryScope = "summary.mac"
+    #else
     static let summaryScope = "summary.iphone"
+    #endif
     var summaryOptions = SummaryOptions.load(Reader.summaryScope) {
         didSet { summaries.removeAll() }
     }
@@ -26,6 +30,23 @@ final class Reader {
             !settings.references.isEmpty || library.marks.values.contains { $0.vote != 0 }
     }
     var edition: Edition? { showingHistory ? library.history : library.daily }
+
+    func feed(query: String, subject: String?) -> [Recommendation] {
+        let terms = query.cleaned
+        guard !terms.isEmpty || subject != nil else { return ranked }
+        let selected = subject.map { Subjects.expanded([$0]) }
+        return ranked.filter { item in
+            if let selected, !Subjects.matches(item.paper, in: selected) { return false }
+            return item.paper.matches(terms)
+        }
+    }
+
+    func collection(query: String, rated: Bool) -> [Mark] {
+        let terms = query.cleaned
+        return library.marks.values
+            .filter { (rated ? $0.vote != 0 : $0.saved) && $0.paper.matches(terms) }
+            .sorted { $0.changed > $1.changed }
+    }
 
     func start() async {
         guard !ready else { return }

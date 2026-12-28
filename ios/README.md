@@ -1,6 +1,6 @@
-# Folio for iPhone
+# Native Folio for iPhone and Mac
 
-A standalone SwiftUI reader for **iOS 17 or later**. The phone downloads public arXiv metadata, ranks it locally and keeps the latest daily feed, the last catch-up and your library available offline. It works independently of the Mac app. No Python, server or API key is required for reading and ranking.
+One SwiftUI project builds a reader for **iOS 17 or later** and **macOS 14 or later**. Each device downloads public arXiv metadata, ranks it locally and keeps the latest daily feed, the last catch-up and your library available offline. Reading and ranking work without Python, a Folio account or an API key.
 
 <p>
   <img src="Screenshots/Feed.png" alt="Ranked feed on iPhone 16" width="29%">
@@ -8,40 +8,44 @@ A standalone SwiftUI reader for **iOS 17 or later**. The phone downloads public 
   <img src="Screenshots/CatchUp.png" alt="Choosing 14 days in dark mode with larger text on iPhone SE" width="35%">
 </p>
 
-*iOS 18.3.1 Simulator with a fictional researcher and simulated papers.*
+*The iPhone previews use fictional researchers and simulated papers.*
 
 ## Run from source
 
-This is an Xcode project. An App Store or TestFlight download is not available.
-
-1. Download and unzip the [Folio 1.2 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.2.zip) or clone the [repository](https://github.com/jfkamenik/Folio). On a Mac with Xcode 16 or newer and the iOS platform installed, open [Folio.xcodeproj](Folio.xcodeproj) in the `ios` folder.
-2. Select the **Folio** scheme. To try it locally, choose an installed iPhone simulator and press **⌘R**. If Xcode has no simulator devices, install an iOS runtime in Xcode Settings or run `xcodebuild -downloadPlatform iOS`. Check the result with `xcrun simctl list runtimes`.
+1. Clone the [repository](https://github.com/jfkamenik/Folio) or unzip the [current source](https://github.com/jfkamenik/Folio/archive/refs/heads/main.zip). On a Mac with Xcode 16 or newer, open [Folio.xcodeproj](Folio.xcodeproj) in the `ios` folder.
+2. Select the **Folio** scheme. For the native Mac reader, choose **My Mac** and use **Sign to Run Locally** if prompted. For iPhone, choose an installed iPhone simulator. Press **⌘R**. If Xcode has no simulator devices, install an iOS runtime in Xcode Settings or run `xcodebuild -downloadPlatform iOS`. Check the result with `xcrun simctl list runtimes`.
 3. To run on your iPhone, select the **Folio** target under **Signing & Capabilities**. Choose your own development team and a unique bundle identifier. Connect your iPhone, select it as the destination and press **⌘R**. Follow Xcode’s prompts for device trust and Developer Mode. The repository contains no team identity, credentials or signing profiles.
+
+## Mac controls
+
+The Mac window shows the list and selected paper side by side. Drag the divider to adjust their widths. Switch between **Feed**, **Saved** and **Feedback** above the list. Use **⌘F** to search, **⌘R** to refresh the selected edition and **⌘,** to tune your feed. The calendar opens **Catch up**. Right-click a paper to save or rate it.
+
+The Mac reader checks for the daily edition at or after 07:15 local time while the window is open and on return. It does not install a login item or a scheduled background job. The [standalone Mac app](../README.md) uses a separate database and includes additional desktop features such as the background scheduler and KaTeX. The two apps do not migrate data between them.
 
 ## Read and personalize
 
 - **Start with subjects** or paste a public Google Scholar URL, arXiv author URL or full name. Tap **Preview publications**, uncheck unrelated records and choose **Use profile**. An arXiv author page helps distinguish namesakes. If Scholar declines a request, try the other options. Check the suggested subjects before starting.
 - **Feed** scrolls continuously. Search titles, authors, IDs and abstracts, or filter by subject. Tap a paper to read its abstract, inspect ranking reasons, open the arXiv page or PDF, or share its link. Single-letter math variables such as `$B$` appear in italics. More complex equations retain their original TeX.
 - **Catch up** downloads public papers originally submitted to your subjects over 1–30 UTC calendar dates, including today. For example, on March 1 in a leap year, three days starts on February 28. arXiv may announce papers after their submission date. Keep the app open during a large request. Canceling or an incomplete download leaves the previous edition intact. Use the **Daily** and **Catch up** switch to go back and forth.
-- **Refresh** by pulling down on either list. Folio checks for the daily RSS announcement when opened or brought to the foreground after 07:15 local time. If no check has run yet, opening it earlier can fetch the previous edition. There is no scheduled background job on iPhone.
+- **Refresh on iPhone** by pulling down on the feed. Folio checks for the daily RSS announcement when opened or brought to the foreground after 07:15 local time. If no check has run yet, opening it earlier can fetch the previous edition. There is no scheduled background job on iPhone.
 - **Tune feed** with the sliders button. Adjust the publication half-life, enter comma-separated topics, list followed authors by full name or add up to 20 reference arXiv IDs or links, one per line. Tap **Apply**. Revisit this screen to refresh the profile. Changing subjects starts a new daily feed and clears the displayed catch-up.
-- **Save** with a left swipe. Swipe right to rate a paper, or use the controls in its detail view. Repeat a rating to undo it. **Library** separates saved papers from feedback. Only ratings influence future rankings. Tap **Apply feedback now** to reorder the current feed immediately.
+- **Save on iPhone** with a left swipe. Swipe right to rate a paper, or use the controls in its detail view. Repeat a rating to undo it. **Library** separates saved papers from feedback. Only ratings influence future rankings. Tap **Apply feedback now** to reorder the current feed immediately.
 
 ## AI summaries
 
-Open **Tune feed → AI summaries** or tap **Set up AI summaries** below an abstract. Select OpenAI or an OpenAI-compatible HTTPS endpoint. Enter your model ID and API key, choose the paper text to share and save. **Test connection** uses a short test prompt. Both tests and summaries can incur API charges.
+Open **Tune feed → AI summaries** or tap **Set up AI summaries** below an abstract. Select OpenAI or an OpenAI-compatible HTTPS endpoint. The Mac reader also supports a local Ollama model. Enter your model ID and API key, choose the paper text to share and save. **Test connection** uses a short test prompt. Both tests and summaries can incur API charges.
 
-Tap **AI summary** on an individual paper. Switch between the generated note and the original abstract at any time during the session. PDF mode extracts selected passages on the phone and supplies page numbers. Review the referenced pages before relying on the result. If the PDF is unavailable, you can retry with the abstract alone.
+Choose **AI summary** on an individual paper. For hosted requests, review the destination and shared information, then choose **Send and summarize**. Switch between the generated note and the original abstract at any time during the session. PDF mode extracts selected passages on your device and supplies page numbers. Review the referenced pages before relying on the result. If the PDF is unavailable, you can retry with the abstract alone.
 
-The selected provider receives the title, abstract and any selected passages. **Include research context** optionally adds priority topics and matched titles. See [provider setup and privacy](../README.md#optional-ai-summaries). Keys are stored in the phone’s Keychain. Use **Remove saved key** before deleting the app if you also want to remove its credential.
+The selected provider receives the title, abstract and any selected passages. **Include research context** optionally adds priority topics and matched titles. See [provider setup and privacy](../README.md#optional-ai-summaries). Keys are stored in your device’s Keychain. Use **Remove saved key** before deleting the app if you also want to remove its credential.
 
 ## Data and recommendations
 
-The reader uses up to 100 dated works, TF-IDF word and phrase similarity, the Mac app’s two-component age decay and smaller weights for large collaborations. It also considers explicit topics, followed authors, reference papers and the latest 240 ratings. Scores express relative affinity. The feed excludes papers matched to your publication list. With no ranking preferences, the list follows descending arXiv ID. The iPhone and Mac scoring implementations differ and can produce different orders.
+The reader uses up to 100 dated works, TF-IDF word and phrase similarity, the Mac app’s two-component age decay and smaller weights for large collaborations. It also considers explicit topics, followed authors, reference papers and the latest 240 ratings. Scores express relative affinity. The feed excludes papers matched to your publication list. With no ranking preferences, the list follows descending arXiv ID. Both native readers share the scoring code. The standalone Mac installer uses a separate ranking implementation and can produce a different order.
 
 Profile import fetches public data from the selected provider. For Scholar, Folio also looks up the author name on arXiv to match titles to abstracts. arXiv receives the selected subjects, catch-up dates and any requested paper IDs. Network requests are serial and spaced by at least 3.1 seconds. See [arXiv RSS](https://info.arxiv.org/help/rss.html) and the [arXiv API manual](https://info.arxiv.org/help/api/user-manual.html).
 
-The app stores one local library under Application Support. Replacing the profile retains this phone’s topics, references, bookmarks and feedback. There is no Mac sync. Deleting the app removes its local library.
+The app stores one local library under Application Support. Replacing the profile retains this device’s topics, references, bookmarks and feedback. Libraries do not sync. See the [privacy policy](../PRIVACY.md) and [support guide](../SUPPORT.md) for data removal and contact options.
 
 ## Development checks
 

@@ -85,15 +85,19 @@ struct SummarySettings: View {
                     if hasKey {
                         Button("Remove saved key", role: .destructive) { removing = true }
                     }
+                    #if os(macOS) || !NATIVE_READER
                     if draft.provider == .openAI {
                         HStack {
+                            #if !NATIVE_READER
                             Link("Manage OpenAI API keys", destination: URL(string: "https://platform.openai.com/api-keys")!)
+                            #endif
                             #if os(macOS)
                             Spacer()
                             Button("Import key file…", action: importKey)
                             #endif
                         }
                     }
+                    #endif
                 }
             } footer: {
                 switch draft.provider {

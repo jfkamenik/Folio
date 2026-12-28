@@ -40,6 +40,12 @@ struct SummaryOptions: Codable, Equatable, Sendable {
         }
     }
 
+    func sharingNotice(abstractOnly: Bool) -> String {
+        let text = usePDF && !abstractOnly ? "title, abstract and selected PDF excerpts" : "title and abstract"
+        let context = personalize ? " It will also send your priority topics and matched paper titles." : ""
+        return "Folio will send this paper’s \(text).\(context) The provider’s privacy policy and any API fees apply."
+    }
+
     func validatedURL() throws -> URL {
         guard provider != .off else { throw SummaryError("Choose a provider in AI summaries.") }
         guard !model.isEmpty, model.count <= 200, !model.contains(where: \.isWhitespace) else {

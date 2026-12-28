@@ -10,7 +10,7 @@
 
 *Example screen with a fictional researcher and simulated papers.*
 
-## Install on a Mac
+## Install the standalone Mac app
 
 The Mac build is a universal app for **macOS 14 Sonoma or later**, on Apple silicon and Intel. You also need **Python 3.9 or later**, with SQLite and HTTPS support. Folio looks for Homebrew Python first, then Python at `/usr/local/bin/python3` or `/usr/bin/python3`. If you need Python, install the [macOS package from python.org](https://www.python.org/downloads/macos/) and run its **Install Certificates** command, or use `brew install python` with [Homebrew](https://brew.sh/). No pip packages, account or API key are needed.
 
@@ -35,9 +35,13 @@ The Linux reader shares the Mac feed, ranking and keyboard navigation. Use Ctrl 
 
 ## Run on iPhone
 
-Download the [Folio 1.2 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.2.zip). Unzip it and open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) in Xcode 16 or newer. Choose a simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [iPhone guide](ios/README.md) for setup, gestures and testing. There is no App Store or TestFlight build.
+Open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) from the current source checkout in Xcode 16 or newer. Choose an iPhone simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [native reader guide](ios/README.md) for setup, gestures and testing. The iPhone version is currently available from source.
 
-The standalone SwiftUI app supports profile previews, subject selection, ranking, continuous scrolling, Catch up, bookmarks, feedback and offline reading. It checks for a daily edition when opened or brought to the foreground. Each device keeps its own library and calculates scores locally. The phone italicizes single-letter math variables and keeps more complex equations in TeX. Local Ollama summaries are available on Mac and Linux.
+## Native Mac reader
+
+The same Xcode project also runs on **My Mac** with macOS 14 or later. This sandboxed SwiftUI version has a resizable two-pane layout, local ranking, bookmarks, feedback, catch-up and optional AI summaries. It runs without a Python installation. It checks the daily edition while open and on return. The standalone Mac installer above continues to provide the background scheduler and its own separate library. The instructions below describe that standalone version.
+
+[Native reader guide](ios/README.md) · [Privacy](PRIVACY.md) · [Support](SUPPORT.md)
 
 ## Get your first recommendations on Mac
 

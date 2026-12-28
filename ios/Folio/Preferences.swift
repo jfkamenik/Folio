@@ -55,7 +55,11 @@ struct Preferences: View {
                             .foregroundStyle(.secondary).font(.subheadline)
                     }
                 } footer: {
+                    #if os(macOS)
+                    Text("Folio checks arXiv after 07:15 local time while the reader is open, or when it next opens. Press ⌘R to refresh.")
+                    #else
                     Text("Folio checks arXiv on opening after 07:15 local time. Pull down to refresh anytime.")
+                    #endif
                 }
                 if !firstRun {
                     Section {
@@ -80,22 +84,35 @@ struct Preferences: View {
                 }
                 Section("Reference papers") {
                     TextField("One arXiv ID or link per line", text: $references, axis: .vertical)
-                        .textInputAutocapitalization(.never).lineLimit(1...8)
+                        .lineLimit(1...8)
                 }
                 Section {
                     Stepper(value: $draft.halfLife, in: 0.5...10, step: 0.5) {
                         Text("Half-life · \(draft.halfLife.formatted()) years")
                     }
                 } footer: {
-                    Text("A shorter half-life emphasizes your recent publications. Interests, feedback and bookmarks stay in this app on your phone.")
+                    Text("A shorter half-life emphasizes your recent publications. Interests, feedback and bookmarks stay in this app on this device.")
+                }
+                Section("About Folio") {
+                    Link("Privacy policy", destination: URL(string: "https://github.com/jfkamenik/Folio/blob/main/PRIVACY.md")!)
+                    Link("Support", destination: URL(string: "https://github.com/jfkamenik/Folio/blob/main/SUPPORT.md")!)
+                    Text("Folio is an independent reader. Thank you to arXiv for use of its open access interoperability.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             .autocorrectionDisabled()
+            #if os(iOS)
+            .textInputAutocapitalization(.never)
             .scrollDismissesKeyboard(.immediately)
+            #else
+            .formStyle(.grouped)
+            #endif
             .disabled(pending)
             .interactiveDismissDisabled(pending)
             .navigationTitle(firstRun ? "Folio" : "Tune feed")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 if !firstRun {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(pending) }
@@ -121,6 +138,9 @@ struct Preferences: View {
                 Button("OK") { error = nil }
             } message: { Text(error ?? "") }
         }
+        #if os(macOS)
+        .frame(minWidth: 540, idealWidth: 580, minHeight: 480, idealHeight: 620)
+        #endif
     }
 
     private var profile: some View {
@@ -138,7 +158,6 @@ struct Preferences: View {
                 }
             }
             TextField("Scholar URL, arXiv URL or full name", text: $source, axis: .vertical)
-                .textInputAutocapitalization(.never)
             Button(draft.profile?.source == source.cleaned ? "Refresh and preview" : "Preview publications") {
                 pending = true
                 Task {
@@ -153,7 +172,7 @@ struct Preferences: View {
         } header: {
             Text("Research profile · optional")
         } footer: {
-            Text("Preview uses public Google Scholar or arXiv records. Check for namesakes before applying. Changing profiles keeps this phone’s feedback and bookmarks.")
+            Text("Preview sends the profile ID to Google Scholar or arXiv. Author names, including those from Scholar, go to arXiv for matching. Check for namesakes before applying. Changing profiles keeps this device’s feedback and bookmarks.")
         }
     }
 
@@ -185,7 +204,7 @@ private struct Review: View {
             List {
                 Section {
                     Text(profile.name).font(.headline)
-                    Text("\(profile.works.count - excluded.count) selected · Tap to exclude unrelated work.")
+                    Text("\(profile.works.count - excluded.count) selected · Select to exclude unrelated work.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 ForEach(profile.works) { paper in
@@ -205,7 +224,9 @@ private struct Review: View {
                 }
             }
             .navigationTitle("Publications")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -219,6 +240,9 @@ private struct Review: View {
                 }
             }
         }
+        #if os(macOS)
+        .frame(width: 510, height: 460)
+        #endif
     }
 }
 

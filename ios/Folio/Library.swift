@@ -20,6 +20,14 @@ struct Paper: Codable, Identifiable, Sendable {
     var titleKey: String { title.lowercased().filter { $0.isLetter || $0.isNumber } }
 }
 
+extension Paper {
+    func matches(_ text: String) -> Bool {
+        text.isEmpty || title.localizedCaseInsensitiveContains(text) ||
+            abstract.localizedCaseInsensitiveContains(text) ||
+            authors.contains { $0.localizedCaseInsensitiveContains(text) } || id.contains(text)
+    }
+}
+
 struct Profile: Codable, Sendable {
     var source: String
     var name: String

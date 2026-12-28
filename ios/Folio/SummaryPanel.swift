@@ -19,6 +19,8 @@ struct SummaryPanel: View {
     @State private var showSummary = false
     @State private var job: Task<Void, Never>?
     @State private var failure = ""
+    @State private var confirmSharing = false
+    @State private var abstractOnly = false
 
     var body: some View {
         let options = reader.summaryOptions
@@ -49,13 +51,13 @@ struct SummaryPanel: View {
             } else {
                 if !failure.isEmpty {
                     Text(failure).foregroundStyle(.red).font(.callout)
-                    if options.usePDF { Button("Try abstract only") { generate(abstractOnly: true) } }
+                    if options.usePDF { Button("Try abstract only") { request(abstractOnly: true) } }
                 }
                 HStack {
                     if summary == nil {
                         Button {
                             if options.provider == .off { setup = true }
-                            else { generate() }
+                            else { request() }
                         } label: {
                             Label(options.provider == .off ? "Set up AI summaries" : "AI summary", systemImage: "sparkles")
                         }.buttonStyle(.bordered)
@@ -77,8 +79,29 @@ struct SummaryPanel: View {
             }
         }
         .sheet(isPresented: $setup) { SummarySetup() }
-        .onChange(of: reader.summaryOptions) { _, _ in failure = ""; showSummary = false }
+        .alert("Share with \(URL(string: options.destination)?.host ?? "your provider")?",
+               isPresented: $confirmSharing) {
+            Button("Cancel", role: .cancel) {}
+            Button("Send and summarize") { generate(abstractOnly: abstractOnly) }
+        } message: {
+            Text(options.sharingNotice(abstractOnly: abstractOnly))
+        }
+        .onChange(of: reader.summaryOptions) { _, _ in
+            confirmSharing = false
+            job?.cancel()
+            failure = ""
+            showSummary = false
+        }
         .onDisappear { job?.cancel() }
+    }
+
+    private func request(abstractOnly: Bool = false) {
+        if reader.summaryOptions.provider == .ollama {
+            generate(abstractOnly: abstractOnly)
+        } else {
+            self.abstractOnly = abstractOnly
+            confirmSharing = true
+        }
     }
 
     private func generate(abstractOnly: Bool = false) {

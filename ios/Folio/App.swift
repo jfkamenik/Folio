@@ -1,12 +1,20 @@
 import SwiftUI
 
 extension Color {
+    #if os(macOS)
+    static let folioAccent = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(red: 0.73, green: 0.71, blue: 1, alpha: 1)
+            : NSColor(red: 0.30, green: 0.26, blue: 0.69, alpha: 1)
+    })
+    #else
     // Indigo needs a lighter shade on dark list cells and tinted score badges.
     static let folioAccent = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.73, green: 0.71, blue: 1, alpha: 1)
             : UIColor(red: 0.30, green: 0.26, blue: 0.69, alpha: 1)
     })
+    #endif
 }
 
 @main
@@ -15,35 +23,60 @@ struct FolioApp: App {
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
-        WindowGroup {
-            Group {
-                if !reader.ready {
-                    if let error = reader.error {
-                        ContentUnavailableView("Library unavailable", systemImage: "books.vertical", description: Text(error))
-                    } else { ProgressView("Opening Folio…") }
-                } else if reader.library.settings.categories.isEmpty {
-                    Preferences(settings: Settings(), firstRun: true)
-                } else {
-                    TabView {
-                        Feed().tabItem { Label("Feed", systemImage: "text.book.closed") }
-                        Saved().tabItem { Label("Library", systemImage: "books.vertical") }
-                    }
-                    .alert("Folio", isPresented: Binding(get: { reader.error != nil },
-                                                        set: { if !$0 { reader.error = nil } })) {
-                        Button("OK") { reader.error = nil }
-                    } message: { Text(reader.error ?? "") }
+        #if os(macOS)
+        Window("Folio", id: "reader") {
+            content.frame(minWidth: 820, minHeight: 540)
+        }
+        .defaultSize(width: 1120, height: 740)
+        #else
+        WindowGroup { content }
+        #endif
+    }
+
+    private var content: some View {
+        Group {
+            if !reader.ready {
+                if let error = reader.error {
+                    ContentUnavailableView("Library unavailable", systemImage: "books.vertical", description: Text(error))
+                } else { ProgressView("Opening Folio…") }
+            } else if reader.library.settings.categories.isEmpty {
+                Preferences(settings: Settings(), firstRun: true)
+                    #if os(macOS)
+                    .frame(maxWidth: 720)
+                    #endif
+            } else {
+                #if os(macOS)
+                MacReader()
+                #else
+                TabView {
+                    Feed().tabItem { Label("Feed", systemImage: "text.book.closed") }
+                    Saved().tabItem { Label("Library", systemImage: "books.vertical") }
                 }
+                #endif
             }
-            .environment(reader)
-            .tint(.folioAccent)
-            .task { await reader.start() }
-            .onChange(of: phase) { _, new in
-                if new == .active { Task { await reader.check() } }
+        }
+        .alert("Folio", isPresented: Binding(get: { reader.ready && reader.error != nil },
+                                            set: { if !$0 { reader.error = nil } })) {
+            Button("OK") { reader.error = nil }
+        } message: { Text(reader.error ?? "") }
+        .environment(reader)
+        .tint(.folioAccent)
+        .task {
+            await reader.start()
+            #if os(macOS)
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(60)) } catch { break }
+                await reader.check()
             }
+            #endif
+        }
+        .onChange(of: phase) { _, new in
+            if new == .active { Task { await reader.check() } }
         }
     }
 }
 
+#if os(iOS)
 struct Feed: View {
     @Environment(Reader.self) private var reader
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -52,19 +85,9 @@ struct Feed: View {
     @State private var preferences = false
     @State private var subject: String?
 
-    private var results: [Recommendation] {
-        let terms = query.cleaned
-        guard !terms.isEmpty || subject != nil else { return reader.ranked }
-        let selected = subject.map { Subjects.expanded([$0]) }
-        return reader.ranked.filter { item in
-            if let selected, !Subjects.matches(item.paper, in: selected) { return false }
-            return item.paper.matches(terms)
-        }
-    }
-
     var body: some View {
         NavigationStack {
-            let items = results
+            let items = reader.feed(query: query, subject: subject)
             List {
                 VStack(alignment: .leading, spacing: 10) {
                     if reader.library.history != nil {
@@ -157,7 +180,9 @@ struct Feed: View {
     }
 }
 
-private struct CatchUp: View {
+#endif
+
+struct CatchUp: View {
     @State var days: Int
     @ScaledMetric private var presetWidth: CGFloat = 34
     @Environment(Reader.self) private var reader
@@ -192,19 +217,27 @@ private struct CatchUp: View {
                     dismiss()
                 } label: {
                     Text("Find papers").frame(maxWidth: .infinity).bold()
+                        #if os(iOS)
                         .foregroundStyle(Color(uiColor: .systemBackground))
+                        #endif
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .padding(.horizontal).padding(.vertical, 8).background(.bar)
             }
             .navigationTitle("Catch up")
+            #if os(macOS)
+            .formStyle(.grouped)
+            .frame(width: 410, height: 300)
+            #else
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 }
 
+#if os(iOS)
 private struct Saved: View {
     @Environment(Reader.self) private var reader
     @State private var rated = false
@@ -212,9 +245,7 @@ private struct Saved: View {
 
     var body: some View {
         NavigationStack {
-            let marks = reader.library.marks.values
-                .filter { (rated ? $0.vote != 0 : $0.saved) && $0.paper.matches(query.cleaned) }
-                .sorted { $0.changed > $1.changed }
+            let marks = reader.collection(query: query, rated: rated)
             List {
                 Picker("Collection", selection: $rated) {
                     Text("Saved").tag(false)
@@ -241,10 +272,4 @@ private struct Saved: View {
     }
 }
 
-private extension Paper {
-    func matches(_ text: String) -> Bool {
-        text.isEmpty || title.localizedCaseInsensitiveContains(text) ||
-            abstract.localizedCaseInsensitiveContains(text) ||
-            authors.contains { $0.localizedCaseInsensitiveContains(text) } || id.contains(text)
-    }
-}
+#endif
