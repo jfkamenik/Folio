@@ -1,158 +1,123 @@
 # Folio
 
-**A personalized daily arXiv reader for Mac, Linux, iPhone and iPad.** Folio ranks new papers using your publication history, gives recent work more weight, and lets you steer the next edition with a few clicks. Select any score to see which terms or papers influenced the recommendation.
+**A personalized arXiv reader for macOS, Linux, iPhone and iPad.** Follow subjects, catch up after a few days away and see why a paper matches your work. Folio ranks papers on your device using your recent publications, current interests and feedback. Reading and ranking are free and require no Folio account or API key.
 
-**[Mac installer · 1.2](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg)** · [Mac and iPhone release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2) · [Run on iPhone or iPad](ios/README.md)
+[Get Folio](#get-folio) · [First feed](#set-up-your-feed) · [Catch up](#catch-up) · [AI summaries](#optional-ai-summaries) · [Support](SUPPORT.md)
 
-**[Linux installer · 1.2.1 (.deb)](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb)** · [Portable archive](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux.tar.gz) · [Linux setup](linux/README.md) · [Linux release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2.1)
+<p>
+  <img src="https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/Folio-preview.png" alt="Desktop feed with ranked papers, subject filters and abstract previews" width="71%">
+  <img src="https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/Feed.png" alt="Ranked papers in the iPhone feed" width="24%">
+</p>
 
-![Folio showing three ranked papers, subject filters and abstract previews][mac-preview]
-
-*Example screen with a fictional researcher and simulated papers.* [Open full-size screenshot][mac-preview]
+*Example feeds with fictional researchers and simulated papers.* View full size on [macOS][mac-preview], [Linux][linux-preview] or [iPhone][phone-preview].
 
 [mac-preview]: https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/Folio-preview.png
+[linux-preview]: https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/linux/Feed.png
+[phone-preview]: https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/Feed.png
 
-## Install the standalone Mac app
+## Get Folio
 
-The Mac build is a universal app for **macOS 14 Sonoma or later**, on Apple silicon and Intel. You also need **Python 3.9 or later**, with SQLite and HTTPS support. Folio looks for Homebrew Python first, then Python at `/usr/local/bin/python3` or `/usr/bin/python3`. If you need Python, install the [macOS package from python.org](https://www.python.org/downloads/macos/) and run its **Install Certificates** command, or use `brew install python` with [Homebrew](https://brew.sh/). No pip packages, account or API key are needed.
+| Platform | How to get it | Guide |
+| --- | --- | --- |
+| iPhone · iOS 17+ | Build the native reader from [source][source] with Xcode 16+ on a Mac. | [Setup](ios/README.md#run-from-source) · [iPhone gestures](ios/README.md#iphone-controls) |
+| iPad · iPadOS 17+ | Build from the same [source][source]. Read beside the list or hide it for a wider page. | [Setup](ios/README.md#run-from-source) · [iPad controls](ios/README.md#ipad-controls) |
+| Linux · Ubuntu 24.04 or compatible | Download the [1.2.1 Debian package][deb] or [portable archive][tar]. | [Verify and install](linux/README.md#install) |
+| macOS 14+ · standalone | Download the [1.2 universal installer][pkg] for Apple silicon or Intel. Requires Python 3.9+. | [Requirements, checksum and installation](docs/standalone-mac.md) |
+| macOS 14+ · native | Build the SwiftUI reader from [source][source] with Xcode 16+. No Python required. | [Setup](ios/README.md#run-from-source) · [Mac controls](ios/README.md#mac-controls) |
 
-The installer is unsigned and the app is ad hoc signed. Neither is notarized by Apple. If macOS blocks the download, review [Apple’s guidance](https://support.apple.com/en-us/102445) before deciding whether to open it.
+The native iPhone, iPad and Mac readers are available from source in one [Xcode project](ios/Folio.xcodeproj). The standalone Mac and Linux apps share the desktop interface and offer an optional morning schedule. **Libraries stay on each device.** The two Mac versions also keep separate libraries.
 
-1. [Download the Mac installer](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg). Quit Folio before updating.
-2. Double-click the **.pkg** and follow Installer. It installs **Folio.app** in your home Applications folder (`~/Applications/Folio.app`). Your library and existing schedule stay in place.
-3. In Finder press **⇧⌘H**, open **Applications**, then open **Folio**.
-4. To refresh automatically, choose **Folio → Enable Daily Refresh at 07:15** in the macOS menu bar. Disable it from the same menu. Manual refresh works without the background job.
+[source]: https://github.com/jfkamenik/Folio/archive/refs/heads/main.zip
+[deb]: https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb
+[tar]: https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux.tar.gz
+[pkg]: https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg
 
-To check the download before installing, save the [SHA-256 checksum](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg.sha256) alongside the installer in Downloads. Run the following in Terminal and look for `OK`.
+## Set up your feed
 
-```sh
-cd ~/Downloads && shasum -a 256 -c Folio-1.2-macOS-universal.pkg.sha256
-```
+**Subjects determine which papers arrive.** Your profile, topics, followed authors, reference papers and ratings influence their order. For example, to follow a new interest in gravitational waves, add the relevant arXiv categories, enter a phrase such as *pulsar timing arrays* and add a representative paper.
 
-## Run on Linux
+| Step | iPhone, iPad and native Mac | Linux and standalone Mac |
+| --- | --- | --- |
+| Start | Choose **Subjects**, select categories and choose **Start**. A profile is optional. | Enter a profile or name, choose **Preview**, check the publications and select **Use this profile**. |
+| Review publications | Choose **Preview publications**, uncheck unrelated works and select **Use profile**. | Select your name to review, refresh or switch profiles. Each researcher has a separate library. |
+| Change subjects | Open **Tune feed → Subjects**. | Select **+** beside **Subjects**, then **Save subjects**. |
+| Set priorities | Open **Tune feed** with the sliders, add interests and up to 20 reference papers, then **Apply**. | Open **Tune ranking**, add interests and up to 15 reference papers, then **Apply & rerank**. |
 
-On Ubuntu 24.04, follow the [Debian package instructions](linux/README.md#ubuntu-and-debian-package) to verify and install Folio from a private Downloads folder. Open **Folio** in the application menu. The [Linux guide](linux/README.md) also covers portable installation, building from source and the optional 07:15 systemd timer.
-
-The Linux reader shares the Mac feed, ranking and keyboard navigation. Use Ctrl in place of ⌘. Choose **AI summaries** in the sidebar for OpenAI, compatible endpoints or a local Ollama model.
-
-## Run on iPhone or iPad
-
-Open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) from the current source checkout in Xcode 16 or newer. Choose an iPhone or iPad simulator, or select a signing team and a connected device running iOS 17 or iPadOS 17 or later. Run with **⌘R**. Both versions are available from source.
-
-On iPad, browse the ranked list beside the selected paper. Hide the list for a wider reading view. When the window is narrow, tap a paper to open it and use Back to return to the list. See the [native reader guide](ios/README.md) for setup, gestures and testing.
-
-## Native Mac reader
-
-The same Xcode project also runs on **My Mac** with macOS 14 or later. This sandboxed SwiftUI version has a resizable two-pane layout, local ranking, bookmarks, feedback, catch-up and optional AI summaries. It runs without a Python installation. It checks the daily edition while open and on return. The standalone Mac installer above continues to provide the background scheduler and its own separate library. The instructions below describe that standalone version.
-
-[Native reader guide](ios/README.md) · [Privacy](PRIVACY.md) · [Support](SUPPORT.md)
-
-## Get your first recommendations on Mac
-
-1. Paste your **public Google Scholar profile** or an **arXiv author URL** such as `https://arxiv.org/a/surname_j_1.html` in the setup window. You can also search by full name.
-2. Choose **Preview**, check that the publications are yours, and click **Use this profile**. An author page helps when names overlap. If Scholar declines a request, try the arXiv link.
-3. Review the selected subjects in the sidebar. Use **+** to add or remove subjects. If the profile has no arXiv categories, select the subjects you want and save them.
-4. Open **Tune ranking** to add current interests, such as a topic, the name of a collaborator or an arXiv paper ID. Click **Apply & rerank**. Mark a few recommendations **Interesting** or **Less relevant** as you read.
-
-Drag the standard macOS title bar to move the window. Closing the window keeps the book icon in the menu bar. Quitting the app leaves an enabled schedule active.
+For a profile, use a public Google Scholar URL, an arXiv author URL such as `https://arxiv.org/a/surname_j_1.html` or your full name. Check the preview for namesakes. If Scholar declines the request, try the arXiv author page. Separate topics with commas. Enter one full name per line under authors and one arXiv ID or link per line under reference papers.
 
 ## Read and personalize
 
-- **Daily feed** opens the latest available announcement. Scroll to load more cards automatically. Search and subject filters cover the whole list, including papers farther down. Use the date menu to revisit one of the last 45 downloaded editions. Weekends, holidays and failed downloads can leave an earlier date on screen.
-- **Catch up** (⌘3) ranks the past **1–30 days** together, with a default of seven. Choose a preset or enter a whole number, check the inclusive dates and click **Find papers**. Folio searches arXiv even for days your Mac was offline. Click the date range to change it, or use **Open last search** in the dialog to reopen the previous results offline.
-- **Read more** expands an abstract. Click a title to open its arXiv record, **PDF** to read the paper or the copy icon to copy its link. **AI summary** generates a reading note on demand once configured. **Excerpts** shows a sentence from the abstract with local matching clues. The list icon switches to compact mode.
-- Click a **point score** for the reasons behind it and related papers. The score measures relative affinity within an edition. A score of 60 does not imply a 60% chance you will find a paper useful.
-- **Interesting** and **Less relevant** affect the next refresh. Choose **Rerank now** after rating a paper to apply feedback immediately. Click the same thumb again to undo it. **Feedback** lets you review and revise past votes. **Saved** is a separate reading list. Neither bookmarks nor opening links affect scores.
-- Under **Tune ranking**, set the half-life of your publication history, enter priority topics, follow authors or paste arXiv paper IDs and links. Specify one author or paper per line. Full names help distinguish authors who share a surname. The initial two-year half-life gives more influence to current work while preserving a smaller contribution from older research.
-- The **+** beside **Subjects** edits which feeds are downloaded. Click a subject to filter the current view, and click again to clear. Cross-listed papers can count toward several subjects. Revisions are excluded. Interests and followed authors only influence the papers in the selected feeds.
-- Click your **name** to inspect the publications used, refresh the profile, import another public Google Scholar or arXiv author page, or switch between researchers. Check the preview for namesakes or missing publications. Each source has separate settings, editions and marks. Only the active profile gets the daily update.
+Scroll for more papers, search across the feed or filter by subject. Select a paper’s **points** to see why it ranked where it did. Scores compare papers within an edition. A score of 60 does not mean a 60% chance of interest.
 
-### How Catch up counts days
+- **iPhone** — Tap a paper to read its abstract, open the PDF or share the link. Swipe left on a paper to save it or right to rate it. Open **Library** for saved papers and feedback.
+- **iPad and native Mac** — Select a paper to read it beside the list. Switch between **Feed**, **Saved** and **Feedback** above the list. On iPad, hide the sidebar for a wider view or use Back in a narrow window. Swipe to save or rate on iPad, or right-click on Mac.
+- **Linux and standalone Mac** — Choose **Read more** for the full abstract, the title for the arXiv record or **PDF** for the paper. **Excerpts** shows a matching sentence offline. Use the date menu to revisit up to 45 daily editions.
 
-Folio uses [arXiv’s original submission dates](https://info.arxiv.org/help/api/user-manual.html), including today in UTC. A three-day search on May 7 covers May 5 through May 7. The daily RSS feed uses **announcement** dates. A paper announced today may have been submitted several days earlier, and some recent submissions have yet to become public.
+Mark papers **Interesting** or **Less relevant** to influence future rankings. Repeat a rating to undo it. To reorder the current feed immediately, choose **Apply feedback now** in the native readers or **Rerank now** in the desktop interface. Bookmarks keep papers in **Saved** without changing scores.
 
-Folio downloads each page for your followed subjects, includes cross-listings once, excludes your own identified papers and ranks the entire range together. Large searches can take minutes. Use **Cancel** or Escape to stop. A warning identifies incomplete results. A failed search leaves the previous one available. Each researcher retains one catch-up separately from daily editions. Changing the subjects clears the cached search. Saved papers and feedback remain.
+Keyboard shortcuts are listed in the [Linux](linux/README.md#keyboard-shortcuts), [standalone Mac](docs/standalone-mac.md#keyboard-shortcuts), [native Mac](ios/README.md#mac-controls) and [iPad](ios/README.md#ipad-controls) guides.
 
-### Mac shortcuts
+### Daily refresh
 
-| Key | Action |
-| --- | --- |
-| ⌘F or / | Search the current edition or library |
-| ⌘R | Refresh the daily feed or repeat the current catch-up length through today |
-| ⌘1 or ⌘2 | Daily feed or saved papers |
-| ⌘3 | Choose a catch-up range |
-| ⌘, | Tune ranking |
-| ← or → | Scroll up or down by one screen |
-| J or K | Select next or previous paper |
-| A or W | Expand the selected abstract or its ranking explanation |
-| S | Toggle bookmark |
-| I or X | Toggle interesting or less relevant |
+Folio uses **07:15 local time** for its morning check of the latest [arXiv announcement](https://info.arxiv.org/help/rss.html). Weekends and holidays can leave an earlier edition on screen.
 
-## How the Mac ranks papers
+| Platform | Automatic checks | Refresh now |
+| --- | --- | --- |
+| iPhone and iPad | On opening or returning to the app after 07:15. | Pull down on the feed. |
+| Native Mac | While the reader is open and on return. | **⌘R** |
+| Linux | On startup. To run after quitting, install Folio and choose **☰ → Enable daily refresh at 07:15**. | **Ctrl+R** |
+| Standalone Mac | On startup. To run after quitting, choose **Folio → Enable Daily Refresh at 07:15**. | **⌘R** |
 
-Folio starts from up to 100 dated publications. It can match a public Scholar profile to [INSPIRE](https://inspirehep.net/) using name and publication titles, or enrich Scholar titles from arXiv. If richer metadata is unavailable, title-only entries can remain. The application tries to refresh this publication list weekly. A failed or substantially less complete update leaves the prior list in place.
+### Catch up
 
-Folio builds sparse TF-IDF vectors of words and two-word phrases with extra weight on titles. It normalizes common physics terms and some TeX notation. Similarity to the weighted publication profile and to individual papers both contribute. The age weight for a paper of age *t* with chosen half-life *h* is 0.82 × 2^(−t/h) + 0.18 × 2^(−t/4h). The influence of very large collaborations is reduced. Subjects and repeated coauthor matches contribute smaller signals. Explicit topics, authors, closest reference papers and the most similar positive and negative votes among the latest 240 ratings influence the final order. Exact name collisions, ambiguous abbreviations and unrelated uses of the same words can still produce weak matches.
+Open **Catch up** (the calendar in the native readers), set a range of **1–30 days** and select **Find papers**. The first search defaults to seven days. Folio searches arXiv even for days your device was offline, counts cross-listed papers once and ranks the entire range together.
 
-[IArxiv’s published description](https://ai-sunrise.com/projects/iarxiv/) describes topic models and learning from readership. Folio uses explicit feedback and keeps the model local. [ArXivDigest](https://arxiv.org/abs/2009.11576) also motivated showing the reason for a match. A local experiment in `test_ranking.py` hid later small-team works and measured how highly they ranked against 185 daily papers. Five overlapping time splits yielded mean average precision of 0.656 with two-year weighting and 0.657 without age decay. Authorship is a proxy for interest. This experiment provides no evidence of an advantage over IArxiv. The most useful evaluation will come from your own ratings.
+The daily feed uses **announcement dates**. Catch up uses [original submission dates](https://info.arxiv.org/help/api/user-manual.html), including today in UTC. A three-day search on May 7 covers May 5 through May 7. A paper announced today may have been submitted earlier, and some recent submissions may still be awaiting announcement.
+
+Large searches can take minutes. Keep the app open or choose **Cancel**. To revisit the last search offline, use the **Daily / Catch up** switch in the native readers or **Open last search** in the desktop dialog. Changing subjects clears that search and keeps your bookmarks and feedback.
 
 ## Optional AI summaries
 
-For Linux, see [Linux AI summaries and keyring setup](linux/README.md#ai-summaries). The following instructions cover Mac, iPhone and iPad.
+AI is off by default. Folio requests a summary only when you choose one for a paper. It asks for the main finding, approach, caveat and, with research context enabled, a possible connection to your work.
 
-Folio generates a summary only when you request one. Reading and ranking work with AI turned off.
-
-1. On Mac choose **Folio → AI Summaries…** or click **AI summaries** in the sidebar. On iPhone or iPad open **Tune feed → AI summaries**, or tap **Set up AI summaries** on a paper.
-2. Choose a provider from the table below. Enter your own model ID and key if required. **Test connection** sends a short test prompt with no paper or research details. Providers may charge for tests and summaries.
-3. Choose **Abstract + PDF excerpts** or **Abstract only**. Enable **Include research context** to request a specific comparison with your interests. Save the settings.
-4. Choose **AI summary** on a paper. Folio asks for the main finding, approach, caveat and, when context is available, a possible application to your research. Check numbers and page references against the original. The model can make mistakes.
+1. Open **Tune feed → AI summaries** on iPhone, iPad or native Mac. On Linux and standalone Mac, choose **AI summaries** in the sidebar.
+2. Select a provider and model. **Test connection** sends a short test prompt without research details. Hosted providers may charge for tests and summaries.
+3. Choose whether to include PDF excerpts and research context, then **Save**.
+4. Choose **AI summary** on a paper. For hosted requests in the native readers, review the destination and choose **Send and summarize**. Check claims and page references against the original paper.
 
 | Provider | Setup |
 | --- | --- |
-| OpenAI | Enter a personal [API key](https://platform.openai.com/api-keys). On Mac, **Import key file…** loads a small UTF-8 text file containing only the key. Choose **Save** to store it in Keychain. The suggested model is [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini). You can change the model ID to one available to your API account. |
-| OpenAI compatible | Enter the full HTTPS Chat Completions URL, such as `https://example.org/v1/chat/completions`, and the server’s model ID. Use the key field for bearer authentication, or leave it empty for a server without authentication. Mac also accepts `http://127.0.0.1:PORT/v1/chat/completions` for local servers. Redirects and URLs containing credentials, query strings or fragments are rejected. |
-| Ollama on this Mac | Start [Ollama](https://docs.ollama.com/quickstart) with a downloaded text model, click **Scan models** and choose one. Folio checks for remote models and uses only the local Ollama service on `127.0.0.1:11434`. Existing Ollama profiles retain their model and abstract-only input. |
+| OpenAI | Enter a personal [API key](https://platform.openai.com/api-keys) and a model ID available to your API account. |
+| OpenAI compatible | Enter the full HTTPS Chat Completions URL, such as `https://example.org/v1/chat/completions`, the model ID and a key if required. Linux and both Mac versions also allow HTTP on `127.0.0.1`. |
+| Ollama · Linux and macOS | Start [Ollama](https://docs.ollama.com/quickstart) with a downloaded text model. Choose **Scan models** and select a local model. |
 
-For a local test, start Ollama and run `ollama pull qwen3.5:4b` in Terminal. The [model](https://ollama.com/library/qwen3.5:4b) takes about 4 GB of disk space. Choose **Ollama on this Mac → Scan models**, select `qwen3.5:4b`, then **Test connection** and **Save**. You can [disable Ollama’s cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) separately. Check statistical comparisons carefully. A model can confuse evidence for a signal with disagreement with a theoretical prediction.
+**What gets shared.** The provider receives the title and abstract. With PDF excerpts enabled, Folio downloads the paper from arXiv and extracts text on your device. It sends selected passages from the first 100 pages, up to 24,000 characters (8,000 for Ollama). If extraction fails, choose **Try abstract only**. Research context optionally adds up to 12 priority topics and three matched publication titles. Your full library and votes stay local. Check the provider’s retention policy before sending text.
 
-**What gets shared.** Select an endpoint you trust. A summary sends the title and abstract to that provider. PDF mode also fetches the latest PDF from arXiv and extracts text on your device. It selects passages from up to 100 pages, favoring results, methods and limitations. The provider receives up to 24,000 characters of those passages (8,000 for Ollama), with PDF page numbers. Images, tables and equations can be lost during extraction. If the PDF is unavailable or unreadable, **Try abstract only** makes a separate request using the shorter input. Folio never generates summaries during refresh, scrolling or ranking.
+**Keys and summaries.** Folio stores credentials in the system Keychain on Apple devices or the desktop keyring on Linux. Choosing **Off** preserves the key. Use **Remove saved key** to delete it. Generated summaries stay in memory during the session. Switch between the abstract and summary to compare them, or choose **Clear summary** to discard one.
 
-**Research context** adds up to 12 priority topics and three matched titles. It is off by default for hosted providers. The app does not attach your profile, votes, library or full PDF. The paper text itself can include author names. API keys stay in the device’s Keychain and are used for their configured endpoint. Enter a replacement and save, or choose **Remove saved key** to delete it immediately. Switching to **Off** keeps the key available for later use. Provider retention policies apply to submitted text.
+## How ranking works
 
-Importing a key leaves the original file in place. Keep credentials outside repositories and shared folders. Folio reads a key file only when you choose it in the import dialog.
+Folio compares titles and abstracts using TF-IDF weights for words and two-word phrases, with extra weight on titles. It uses up to 100 dated publications, reduces the influence of large collaborations and excludes papers matched to your publication list. Your latest 240 ratings can raise or lower the rank of similar papers.
 
-**Revisit a summary** by switching between **Abstracts** and **AI summaries** on Mac, or **Abstract** and **AI summary** on iPhone and iPad. Generated text stays in memory during the session. Changing settings clears it. **Clear summary** discards one answer so you can request a new one. On Mac, **Excerpts** still shows a selected sentence and local matching clues offline.
+The default publication half-life is **two years**. Shorten it to emphasize a recent change in direction or lengthen it to give older work more weight. A smaller part of the score decays more slowly, so older interests still contribute.
 
-## Mac schedule and local files
+<details>
+<summary>Scoring details and evaluation</summary>
 
-When enabled, a per-user LaunchAgent runs at **07:15 local time**. The 08:15 and 10:15 checks skip a completed morning refresh. Login and app startup check for a missed edition. A sleeping Mac can [run the missed task when it wakes](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/ScheduledJobs.html). A powered-off or logged-out Mac cannot fetch papers. Scheduled refresh fetches the latest [arXiv RSS announcement](https://info.arxiv.org/help/rss.html). Use **Catch up** to search intervening submissions on demand. Requests are serialized and spaced under the [arXiv usage terms](https://info.arxiv.org/help/api/tou.html).
+For a publication of age <em>t</em> and a chosen half-life <em>h</em>, the age weight is 0.82 × 2<sup>−t/h</sup> + 0.18 × 2<sup>−t/(4h)</sup>. The native readers share a Swift implementation. With no preferences, they order papers by descending arXiv ID. Linux and standalone Mac share a Python implementation that also considers subjects and repeated coauthors. The two implementations can produce different orders.
 
-The local database, request lock and refresh logs live in `~/Library/Application Support/Folio/`. Back up `library.sqlite` when Folio and its worker are idle. Removing the app does not remove the data. Import uses public profile metadata, and arXiv receives the selected category codes, catch-up dates and any paper IDs requested for lookup. Reading and ranking require no account or API key. The interface uses locally bundled [KaTeX](ui/katex/LICENSE) for mathematics.
+The Python reader can match a public Scholar profile to [INSPIRE](https://inspirehep.net/) using names and publication titles, or enrich titles from arXiv. It checks for updated publications weekly and keeps the previous list if the update fails or is substantially less complete. In the native readers, refresh publications manually in **Tune feed**.
 
-To update, quit Folio and run the new package. Your library stays in place. To uninstall, choose **Folio → Disable Daily Refresh** if enabled, quit the app and move it to the Trash. Keep the library if you want to restore your ratings later.
+[IArxiv](https://ai-sunrise.com/projects/iarxiv/) describes topic models and learning from readership. [ArXivDigest](https://arxiv.org/abs/2009.11576) motivated showing why papers match. A local [ranking experiment](test_ranking.py) hid later small-team works and measured how highly they ranked against 185 daily papers. Five overlapping time splits yielded mean average precision of 0.656 with two-year weighting and 0.657 without age decay. Authorship is a proxy for interest. This experiment provides no evidence of an advantage over IArxiv.
+
+</details>
 
 ## Build from source
 
-Use macOS 14+ with Python 3.9+ and the Xcode command line tools. Install the tools with `xcode-select --install` if needed. The app uses AppKit and WKWebView with a local Python worker. It runs without a web server.
+Follow the build and test instructions for [iPhone, iPad and native Mac](ios/README.md#run-from-source), [Linux](linux/README.md#build-from-source) or [standalone Mac](docs/standalone-mac.md#build-from-source).
 
-```sh
-git clone https://github.com/jfkamenik/Folio.git
-cd Folio
-bash release.sh --preview
-(cd dist && shasum -a 256 -c Folio-*-preview-*-macOS-universal.pkg.sha256)
-open dist/Folio-*-preview-*-macOS-universal.pkg
-```
-
-The `--preview` flag includes the build number in the installer filename so local tests preserve the released file. With or without this flag, `bash release.sh` runs the offline Python tests, builds the universal app and creates a per-user **.pkg** and SHA-256 checksum in `dist/`. It verifies the package destination, payload, upgrade behavior, app signature, both architectures and startup with an empty library. It does not publish to GitHub. The last command opens Installer. If you have several builds, open the desired package in Finder.
-
-- `bash build.sh` only builds the app and prints its path. For a first install with the background job already enabled, `bash install.sh` builds and copies the app into the home Applications folder and stops if Folio already exists.
-- `python3 -B -m unittest` runs offline feed, storage and ranking tests. `python3 -B qa/mac.py` opens a temporary QA app, checks the native title bar and exercises the feed and summary controls in WKWebView with synthetic data and a loopback test server. `ios/test.sh` runs the native reader core tests and checks the shared Swift summary client with a synthetic PDF and simulated provider responses.
-- `python3 -B schedule.py remove` disables the job. `python3 -B schedule.py install` restores it. Both commands operate on the copy installed in your home Applications folder.
-- `node --check ui/folio.js` checks the JavaScript syntax if you have Node installed. The optional `bash build.sh --qa` build adds a test driver for WKWebView snapshots. Keep QA builds and their temporary libraries separate from your main library.
-- Set `FOLIO_HOME` to an isolated directory for tests. The benchmark accepts two JSON files from `profiles.import_profile` and `feeds.fetch` via `python3 -B test_ranking.py --benchmark profile.json feed.json`. Keep personal data outside the repository.
-
-Folio is an independent reader that uses arXiv metadata. Please report reproducible problems in [Issues](https://github.com/jfkamenik/Folio/issues) without attaching your private library or credentials.
+Folio is an independent reader that uses arXiv metadata. See [Support](SUPPORT.md) for troubleshooting and the [native reader privacy policy](PRIVACY.md) for data handling on iPhone, iPad and native Mac.
 
 ## License
 
-Folio is available under the [MIT License](LICENSE). The Mac and Linux apps also bundle KaTeX 0.19.1 under its [own MIT license](ui/katex/LICENSE).
+Folio is available under the [MIT License](LICENSE). Linux and standalone Mac also bundle KaTeX 0.19.1 under its [own MIT license](ui/katex/LICENSE).

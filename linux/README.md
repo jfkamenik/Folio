@@ -1,6 +1,8 @@
 # Folio for Linux
 
-Folio opens in a native GTK window and uses WebKitGTK for the reader. Linux and Mac share the interface, math typesetting, Python ranking engine, SQLite library format and arXiv requests. The Linux app keeps its own library on this computer.
+Folio ranks new arXiv papers on your computer using your publications, current interests and feedback. The reader runs in a native GTK window with WebKitGTK, uses KaTeX for mathematics and stores your library in SQLite. Reading and ranking work without a Folio account or API key.
+
+[Release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2.1) · [Install](#install) · [Reading](#read-and-personalize) · [Shortcuts](#keyboard-shortcuts) · [Daily refresh](#daily-refresh) · [AI summaries](#ai-summaries) · [Support](https://github.com/jfkamenik/Folio/blob/main/SUPPORT.md)
 
 ![Folio on Ubuntu with a fictional researcher and simulated papers][linux-preview]
 
@@ -58,16 +60,37 @@ For a per-user install with a desktop entry and optional morning refresh, run `.
 
 ### Build from source
 
-Download the [1.2.1 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.2.1.zip) and install the dependencies listed above. From the extracted project directory, run `/usr/bin/python3 -I -B linux/folio.py` to open Folio. Run `python3 linux/build.py --release` to build the portable archive in `dist/`. With `dpkg-deb` installed, the same command also builds the Debian package. Each file has a matching SHA-256 checksum.
+Download the [1.2.1 source](https://github.com/jfkamenik/Folio/archive/refs/tags/v1.2.1.zip) or the [latest source](https://github.com/jfkamenik/Folio/archive/refs/heads/main.zip) and install the dependencies listed above. From the extracted project directory, run `/usr/bin/python3 -I -B linux/folio.py` to open Folio. Run `python3 linux/build.py --release` to build the portable archive in `dist/`. With `dpkg-deb` installed, the same command also builds the Debian package. Each file has a matching SHA-256 checksum.
 
 Without `--release`, the builder creates a development preview. [GitHub Actions](https://github.com/jfkamenik/Folio/actions/workflows/linux.yml) also tests both packages and saves previews for 30 days.
 
 ## Read and personalize
 
-1. Paste a public Google Scholar profile, an arXiv author URL or a full name. Choose **Preview**, check the publication list and select **Use this profile**.
-2. Choose subjects and open **Tune ranking** to add topics, authors or reference papers. Save a paper with the bookmark button. Rate recommendations to influence the next refresh.
-3. Scroll for more papers. Use **Ctrl+F** to search, **Ctrl+R** to refresh, **Ctrl+1** for the daily feed, **Ctrl+2** for saved papers and **Ctrl+3** for **Catch up**. Press **J** or **K** to move between cards. Click the score for an explanation.
-4. To refresh after closing the window, install Folio and choose **☰ → Enable daily refresh at 07:15**. This optional systemd user timer checks again at 08:15 and 10:15 local time and catches up on login. A completed edition skips the retries. The app also checks for a missed edition on startup. A portable launch without installation works with manual refresh and startup checks.
+1. Enter a public Google Scholar profile URL, an arXiv author URL or a full name. Choose **Preview**, check the publication list and select **Use this profile**. Select your name later to review or switch profiles.
+2. Select **+** beside **Subjects** to change which categories Folio downloads, then choose **Save subjects**. Click a subject to filter the current feed and click it again to clear the filter.
+3. Open **Tune ranking** to adjust how much recent work counts. Add topics separated by commas, followed authors by full name or up to 15 reference papers by arXiv ID or link. Enter one author or paper per line. Choose **Apply & rerank**.
+4. Scroll for more papers. Click a score for an explanation, **Read more** for the full abstract or **PDF** to open the paper. Bookmarks go to **Saved**. Rate papers **Interesting** or **Less relevant** to influence the next refresh, or choose **Rerank now**. Review or undo past votes in **Feedback**.
+
+**Daily feed** uses arXiv announcement dates. Revisit up to 45 downloaded editions from the date menu. To search original submission dates instead, choose **Catch up**, enter 1–30 days including today in UTC and click **Find papers**. **Open last search** reopens the last result offline.
+
+## Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| Ctrl+F or / | Search the current edition or library |
+| Ctrl+R | Refresh the daily feed or repeat the current catch-up length through today |
+| Ctrl+1 or Ctrl+2 | Daily feed or saved papers |
+| Ctrl+3 | Choose a catch-up range |
+| Ctrl+, | Tune ranking |
+| ← or → | Scroll up or down by one screen |
+| J or K | Select next or previous paper |
+| A or W | Expand the selected abstract or its ranking explanation |
+| S | Toggle bookmark |
+| I or X | Toggle interesting or less relevant |
+
+## Daily refresh
+
+To refresh after closing the window, install Folio and choose **☰ → Enable daily refresh at 07:15**. Only the active profile gets the daily update. This optional systemd user timer checks again at 08:15 and 10:15 local time and catches up on login. A completed edition skips the retries. The app also checks for a missed edition on startup. A portable launch without installation works with manual refresh and startup checks.
 
 ## AI summaries
 
