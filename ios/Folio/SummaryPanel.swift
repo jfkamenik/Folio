@@ -5,7 +5,7 @@ struct SummarySetup: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        SummarySettings(scope: Reader.summaryScope, options: reader.summaryOptions) { options in
+        SummarySettings(scope: reader.summaryScope, options: reader.summaryOptions) { options in
             if let options { reader.summaryOptions = options }
             dismiss()
         }
@@ -14,6 +14,8 @@ struct SummarySetup: View {
 
 struct SummaryPanel: View {
     let item: Recommendation
+    let mode: PaperDisplay
+    @Binding var fullAbstract: Bool
     @Environment(Reader.self) private var reader
     @State private var setup = false
     @State private var showSummary = false
@@ -29,7 +31,7 @@ struct SummaryPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             if summary != nil {
                 Picker("Paper text", selection: $showSummary) {
-                    Text("Abstract").tag(false)
+                    Text(mode == .excerpts && !fullAbstract ? "Excerpt" : "Abstract").tag(false)
                     Text("AI summary").tag(true)
                 }.pickerStyle(.segmented)
             }
@@ -37,9 +39,24 @@ struct SummaryPanel: View {
                 Text(summary.source + " · " + summary.model).font(.caption.bold()).foregroundStyle(Color.folioAccent)
                 Text(summary.answer.paperText).lineSpacing(5).textSelection(.enabled)
                 Text("Check claims against the paper.").font(.caption).foregroundStyle(.secondary)
+            } else if mode == .excerpts && !fullAbstract {
+                if let reason = item.reasons.first {
+                    Text(reason.paperText).foregroundStyle(Color.folioAccent).font(.subheadline)
+                }
+                Text("Abstract excerpt").font(.headline)
+                Text(item.excerpt(topics: reader.library.settings.priorityTopics).paperText)
+                    .lineSpacing(5).textSelection(.enabled)
+                Button("Full abstract") { fullAbstract = true }
             } else {
+                let long = paper.abstract.count > 650
                 Text("Abstract").font(.headline)
                 Text(paper.abstract.paperText).lineSpacing(5).textSelection(.enabled)
+                    .lineLimit(long && !fullAbstract ? 10 : nil)
+                if mode == .excerpts {
+                    Button("Back to excerpts") { fullAbstract = false }
+                } else if long {
+                    Button(fullAbstract ? "Show less" : "Read more") { fullAbstract.toggle() }
+                }
             }
             if job != nil {
                 HStack {
@@ -86,6 +103,13 @@ struct SummaryPanel: View {
         } message: {
             Text(options.sharingNotice(abstractOnly: abstractOnly))
         }
+        .onChange(of: mode, initial: true) { _, value in showSummary = value == .summaries }
+        .onChange(of: showSummary) { _, visible in
+            if visible { fullAbstract = false }
+        }
+        .onChange(of: fullAbstract) { _, expanded in
+            if expanded { showSummary = false }
+        }
         .onChange(of: reader.summaryOptions) { _, _ in
             confirmSharing = false
             job?.cancel()
@@ -108,22 +132,24 @@ struct SummaryPanel: View {
         guard job == nil else { return }
         let current = reader.summaryOptions
         let paper = item.paper
-        let topics = reader.library.settings.topics.split(separator: ",").map { String($0).cleaned }
+        let topics = reader.library.settings.priorityTopics
         let context = SummaryPaper(id: paper.id, title: paper.title, abstract: paper.abstract,
                                    topics: topics, related: item.relatedTitles)
+        let scope = reader.summaryScope
         failure = ""
         job = Task {
             defer { job = nil }
             do {
                 var options = current
                 if abstractOnly { options.usePDF = false }
-                let token = try options.key(Reader.summaryScope)
+                let token = try options.key(scope)
                 let service = reader.service
                 let result = try await SummaryClient().summarize(context, options: options, key: token) { url in
                     try await service.pdf(url)
                 }
-                guard !Task.isCancelled, reader.summaryOptions == current else { return }
+                guard !Task.isCancelled, reader.summaryScope == scope, reader.summaryOptions == current else { return }
                 reader.summaries[item.id] = result
+                fullAbstract = false
                 showSummary = true
             } catch {
                 if !Task.isCancelled { failure = error.localizedDescription }

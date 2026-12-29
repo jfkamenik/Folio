@@ -1,174 +1,194 @@
 import SwiftUI
 
+/// The same collections, filtering and paper actions in one or two columns.
+/// A compact split view supplies the standard list-to-paper navigation on iPhone.
 struct SplitReader: View {
-    private enum Collection: String, CaseIterable {
-        case feed = "Feed", saved = "Saved", feedback = "Feedback"
-    }
-
     @Environment(Reader.self) private var reader
-    @State private var section = Collection.feed
     @State private var selection = PaperSelection()
-    @State private var subject: String?
-    @State private var query = ""
-    @State private var preferences = false
-    @State private var catchUp = false
+    @State private var filter = PaperFilter()
+    @State private var mode = PaperDisplay.abstracts
+    @State private var sheet: ReaderSheet?
+    @State private var explain = false
+    @State private var fullAbstract = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var columns: NavigationSplitViewVisibility = .all
-    @ScaledMetric private var calendarHeight: CGFloat = 330
-    private var expanded: Bool { sizeClass == .regular }
+    @State private var searching = false
+    private var expanded: Bool { UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular }
     #else
     @FocusState private var searching: Bool
     private let expanded = true
     #endif
 
-    private var results: [Recommendation] {
-        if section == .feed { return reader.feed(query: query, subject: subject) }
-        return reader.collection(query: query, rated: section == .feedback)
-            .map { Recommendation(paper: $0.paper) }
+    var body: some View {
+        let items = filter.results(page: reader.page, ranked: reader.ranked, marks: reader.library.marks)
+        let ids = items.map(\.id)
+        ScrollViewReader { proxy in
+            layout(items)
+                .onChange(of: ids, initial: true) { _, ids in selection.update(ids, expanded: expanded) }
+                .onChange(of: expanded) { _, wide in selection.update(ids, expanded: wide) }
+                .onChange(of: selection.id) { _, id in
+                    explain = false
+                    fullAbstract = false
+                    if let id { proxy.scrollTo(id) }
+                }
+                .onKeyPress(phases: [.down, .repeat]) { key in
+                    shortcut(key, items: items)
+                }
+        }
+        .onChange(of: reader.page) { _, _ in filter = PaperFilter() }
+        .onChange(of: reader.library.settings.categories) { _, _ in filter = PaperFilter() }
+        .onChange(of: mode) { _, _ in fullAbstract = false }
+        .sheet(item: $sheet) { ReaderSheetContent(sheet: $0) }
     }
 
-    var body: some View {
-        let items = results
-        let scored = section == .feed && reader.personalized
-        layout(items, scored: scored)
-            .onChange(of: items.map(\.id), initial: true) { _, ids in
-                selection.update(ids, expanded: expanded)
-            }
-            .onChange(of: expanded) { _, wide in
-                selection.update(items.map(\.id), expanded: wide)
-            }
-            .sheet(isPresented: $preferences) {
-                Preferences(settings: reader.library.settings, firstRun: false)
-            }
-            #if os(macOS)
-            .sheet(isPresented: $catchUp) {
-                CatchUp(days: reader.library.history?.days ?? 7)
-            }
-            #endif
-            .onChange(of: reader.library.settings.categories) { subject = nil }
-            .onChange(of: reader.library.history?.date) { _, date in
-                if date != nil { section = .feed }
-            }
+    private func choose(_ page: CollectionPage) {
+        if page == .catchUp { sheet = .catchUp; return }
+        filter = PaperFilter()
+        Task { await reader.display(page) }
+    }
+
+    private var destinations: some View {
+        Destinations(choose: choose)
+    }
+
+    private func header(_ count: Int) -> some View {
+        VStack(spacing: 12) {
+            if typeSize.isAccessibilitySize { destinations }
+            ReaderHeader(filter: $filter, mode: $mode, sheet: $sheet, count: count)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private var tune: some View {
-        Button("Tune feed", systemImage: "slider.horizontal.3") { preferences = true }
-            .keyboardShortcut(",").help("Tune feed").disabled(reader.status != nil)
+        Button("Tune ranking", systemImage: "slider.horizontal.3") { sheet = .ranking }
+            .keyboardShortcut(",").help("Tune ranking").disabled(reader.status != nil)
     }
 
-    @ViewBuilder private var editionActions: some View {
+    @ViewBuilder private var tools: some View {
         Button("Refresh", systemImage: "arrow.clockwise") {
-            section = .feed
-            reader.begin(days: reader.showingHistory ? reader.library.history?.days : nil)
-        }.keyboardShortcut("r").help("Refresh edition").disabled(reader.status != nil)
-        Button("Catch up", systemImage: "calendar") { catchUp = true }
-            .help("Catch up on the past 1–30 days").disabled(reader.status != nil)
+            reader.begin(days: reader.refreshDays)
+        }
+        .keyboardShortcut("r").help("Refresh arXiv").disabled(reader.status != nil)
+        Menu {
+            Button("Tune ranking", systemImage: "slider.horizontal.3") { sheet = .ranking }
+            Button("AI summaries", systemImage: "sparkles") { sheet = .summaries }
+            Button("Edit subjects", systemImage: "plus.circle") { sheet = .subjects }
+            Divider()
+            Button(reader.library.settings.profile?.name ?? "Research profile",
+                   systemImage: "person.crop.circle") { sheet = .profile }
+            Button("Add researcher", systemImage: "person.badge.plus") { sheet = .add }
             #if os(iOS)
-            .popover(isPresented: $catchUp) {
-                CatchUp(days: reader.library.history?.days ?? 7)
-                    .frame(idealWidth: 420, idealHeight: calendarHeight)
-            }
+            Divider()
+            Button("Find papers", systemImage: "magnifyingglass") { searching = true }.keyboardShortcut("f")
             #endif
+        } label: { Label("Folio menu", systemImage: "ellipsis.circle") }
+        .help("AI summaries, subjects and research profile")
+        .disabled(reader.status != nil)
+    }
+
+    private func scored(_ item: Recommendation) -> Bool {
+        reader.page.isFeed ? reader.personalized : reader.library.marks[item.id]?.score != nil
+    }
+
+    private func row(_ item: Recommendation) -> some View {
+        PaperLabel(item: item, showScore: scored(item), selected: expanded && selection.id == item.id, mode: mode)
     }
 
     #if os(iOS)
-    private func layout(_ items: [Recommendation], scored: Bool) -> some View {
+    private func layout(_ items: [Recommendation]) -> some View {
         GeometryReader { window in
-            // A fixed sidebar can take up half a portrait iPad mini.
-            let width = min(390, max(310, window.size.width * 0.37))
-            tablet(items, scored: scored, sidebarWidth: width)
-        }
-    }
-
-    private func tablet(_ items: [Recommendation], scored: Bool, sidebarWidth: CGFloat) -> some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            List(selection: $selection.id) {
-                header(count: items.count)
-                    .buttonStyle(.borderless)
-                    .tint(.folioAccent)
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                if !expanded && items.isEmpty && reader.status == nil {
-                    emptyState
+            let width = min(410, max(320, window.size.width * 0.37))
+            NavigationSplitView(columnVisibility: $columns) {
+                List(selection: $selection.id) {
+                    header(items.count)
+                        .tint(.folioAccent)
                         .listRowSeparator(.hidden)
-                }
-                ForEach(items) { item in
-                    NavigationLink(value: item.id) {
-                        PaperLabel(item: item, showScore: scored, selected: selection.id == item.id)
+                    if !expanded && items.isEmpty && reader.status == nil {
+                        emptyState.listRowSeparator(.hidden)
                     }
-                    .modifier(PaperActions(paper: item.paper))
+                    ForEach(items) { item in
+                        NavigationLink(value: item.id) { row(item) }
+                            .modifier(PaperActions(item: item))
+                    }
                 }
-            }
-            .listStyle(.plain)
-            // The focused row always has white text, including in dark mode.
-            .tint(Color(red: 0.30, green: 0.26, blue: 0.69))
-            .safeAreaInset(edge: .top, spacing: 0) {
-                collections
-                    .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(.bar)
-            }
-            .navigationTitle("Folio")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { tune }
-                ToolbarItemGroup(placement: .topBarTrailing) { editionActions }
-            }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: "Search papers")
-            .scrollDismissesKeyboard(.immediately)
-            .refreshable {
-                if section == .feed {
-                    await reader.fetch(days: reader.showingHistory ? reader.library.history?.days : nil)
+                .listStyle(.plain)
+                .tint(Color(red: 0.30, green: 0.26, blue: 0.69))
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if !typeSize.isAccessibilitySize {
+                        destinations.padding(.horizontal, 12).padding(.vertical, 6).background(.bar)
+                    }
                 }
+                .navigationTitle("Folio")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { tune }
+                    ToolbarItemGroup(placement: .topBarTrailing) { tools }
+                }
+                .searchable(text: $filter.query, isPresented: $searching,
+                            placement: .navigationBarDrawer(displayMode: .always), prompt: "Search papers or authors")
+                .scrollDismissesKeyboard(.immediately)
+                .refreshable { await reader.refresh() }
+                .navigationSplitViewColumnWidth(min: 300, ideal: width, max: 450)
+            } detail: {
+                detail(items)
             }
-            .navigationSplitViewColumnWidth(min: 300, ideal: sidebarWidth, max: 440)
-        } detail: {
-            detail(items, scored: scored)
+            .navigationSplitViewStyle(.balanced)
         }
-        .navigationSplitViewStyle(.balanced)
     }
     #else
-    private func layout(_ items: [Recommendation], scored: Bool) -> some View {
+    private func layout(_ items: [Recommendation]) -> some View {
         HSplitView {
-            sidebar(items, scored: scored)
-            detail(items, scored: scored)
-                .frame(minWidth: 445)
+            VStack(spacing: 0) {
+                VStack(spacing: 12) {
+                    destinations
+                    searchField
+                    header(items.count)
+                }.padding(14)
+                Divider()
+                List(items, selection: $selection.id) { item in
+                    row(item).tag(item.id)
+                        .contextMenu { PaperMenu(item: item) }
+                }
+                .listStyle(.inset)
+            }
+            .frame(minWidth: 330, idealWidth: 400, maxWidth: 500)
+            detail(items).frame(minWidth: 445)
         }
         .navigationTitle("Folio")
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 tune
-                editionActions
+                tools
             }
         }
     }
 
-    private func sidebar(_ items: [Recommendation], scored: Bool) -> some View {
-        VStack(spacing: 0) {
-            header(count: items.count)
-            Divider()
-            List(items, selection: $selection.id) { item in
-                PaperLabel(item: item, showScore: scored, selected: selection.id == item.id)
-                    .tag(item.id)
-                    .contextMenu {
-                        Button(reader.library.marks[item.id]?.saved == true ? "Unsave" : "Save") {
-                            reader.mark(item.paper)
-                        }
-                        Button("Interesting") { reader.mark(item.paper, vote: 1) }
-                        Button("Less relevant") { reader.mark(item.paper, vote: -1) }
-                    }
+    private var searchField: some View {
+        HStack {
+            Button("Find", systemImage: "magnifyingglass") { searching = true }
+                .buttonStyle(.plain).labelStyle(.iconOnly).foregroundStyle(.secondary)
+                .keyboardShortcut("f")
+            TextField("Search papers or authors", text: $filter.query)
+                .textFieldStyle(.plain)
+                .focused($searching)
+                .onExitCommand { filter.query = ""; searching = false }
+            if !filter.query.isEmpty {
+                Button("Clear", systemImage: "xmark.circle.fill") { filter.query = "" }
+                    .labelStyle(.iconOnly).buttonStyle(.plain)
             }
-            .listStyle(.inset)
         }
-        .frame(minWidth: 315, idealWidth: 395, maxWidth: 480)
+        .padding(7)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 7))
     }
     #endif
 
-    private func detail(_ items: [Recommendation], scored: Bool) -> some View {
+    private func detail(_ items: [Recommendation]) -> some View {
         Group {
             if let item = items.first(where: { $0.id == selection.id }) {
-                PaperDetail(item: item, showScore: scored)
+                PaperDetail(item: item, showScore: scored(item), mode: mode,
+                            explain: $explain, fullAbstract: $fullAbstract)
                     .id(item.id)
             } else if let status = reader.status {
                 ProgressView(status)
@@ -183,83 +203,49 @@ struct SplitReader: View {
     }
 
     @ViewBuilder private var emptyState: some View {
-        if !query.isEmpty {
-            ContentUnavailableView.search(text: query)
+        if filter != PaperFilter() {
+            ContentUnavailableView {
+                Label("No matches", systemImage: "magnifyingglass")
+            } actions: {
+                Button("Clear filters") { filter = PaperFilter() }
+            }
         } else {
-            ContentUnavailableView("No papers here", systemImage: "book.pages", description: Text(emptyHint))
+            switch reader.page {
+            case .daily:
+                ContentUnavailableView("No papers to show", systemImage: "doc.text.magnifyingglass",
+                                       description: Text("Try Catch up or select more subjects."))
+            case .catchUp:
+                ContentUnavailableView {
+                    Label("No public submissions in this range", systemImage: "calendar")
+                } actions: {
+                    Button("Change range") { sheet = .catchUp }
+                }
+            case .saved:
+                ContentUnavailableView("No saved papers", systemImage: "bookmark",
+                                       description: Text("Bookmark a paper to keep its abstract here."))
+            case .feedback:
+                ContentUnavailableView("No feedback yet", systemImage: "hand.thumbsup",
+                                       description: Text("Rate papers to steer your rankings."))
+            }
         }
     }
 
-    private var emptyHint: String {
-        switch section {
-        case .feed: "Try a longer catch-up or select more subjects."
-        case .saved: "Bookmark a paper to keep its abstract here."
-        case .feedback: "Rate papers to steer your rankings."
+    private func shortcut(_ key: KeyPress, items: [Recommendation]) -> KeyPress.Result {
+        guard !searching, sheet == nil, key.modifiers.isEmpty else { return .ignored }
+        if key.characters == "/" { searching = true; return .handled }
+        if key.characters == "j" || key.characters == "k" {
+            selection.move(key.characters == "j" ? 1 : -1, in: items.map(\.id))
+            return .handled
         }
-    }
-
-    private var collections: some View {
-        Picker("Collection", selection: $section) {
-            ForEach(Collection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-        }.pickerStyle(.segmented).labelsHidden()
-    }
-
-    private func header(count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            #if os(macOS)
-            collections
-            HStack {
-                Button("Find", systemImage: "magnifyingglass") { searching = true }
-                    .buttonStyle(.plain).labelStyle(.iconOnly).foregroundStyle(.secondary)
-                    .keyboardShortcut("f")
-                TextField("Search papers or authors", text: $query)
-                    .textFieldStyle(.plain)
-                    .focused($searching)
-                    .onExitCommand { query = ""; searching = false }
-                if !query.isEmpty {
-                    Button("Clear", systemImage: "xmark.circle.fill") { query = "" }
-                        .labelStyle(.iconOnly).buttonStyle(.plain)
-                }
-            }
-            .padding(7)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 7))
-            #endif
-            if section == .feed {
-                if reader.library.history != nil {
-                    Picker("Edition", selection: Binding(get: { reader.showingHistory }, set: { choice in
-                        Task { await reader.display(history: choice) }
-                    })) {
-                        Text("Daily").tag(false)
-                        Text("Catch up").tag(true)
-                    }
-                    .pickerStyle(.segmented).labelsHidden().disabled(reader.status != nil)
-                }
-                if let edition = reader.edition {
-                    Text(edition.label).font(.system(.title2, design: .serif, weight: .semibold))
-                }
-                HStack {
-                    Text("\(count) papers").foregroundStyle(.secondary)
-                    Spacer()
-                    Picker("Subject", selection: $subject) {
-                        Text("All subjects").tag(String?.none)
-                        ForEach(reader.library.settings.categories, id: \.self) { Text($0).tag(Optional($0)) }
-                    }.labelsHidden().pickerStyle(.menu)
-                }
-            }
-            if let status = reader.status {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text(status)
-                    Spacer()
-                    if reader.canCancel { Button("Cancel") { reader.cancel() } }
-                }
-            } else if reader.needsRerank {
-                Button("Apply feedback now", systemImage: "arrow.up.arrow.down") {
-                    Task { await reader.display(history: reader.showingHistory) }
-                }
-            } else if !reader.personalized {
-                Button("Add interests to personalize", systemImage: "sparkles") { preferences = true }
-            }
-        }.padding(16)
+        guard key.phase == .down, let item = items.first(where: { $0.id == selection.id }) else { return .ignored }
+        switch key.characters {
+        case "s": reader.mark(item)
+        case "i": reader.mark(item, vote: 1)
+        case "x": reader.mark(item, vote: -1)
+        case "w": explain.toggle()
+        case "a": fullAbstract.toggle()
+        default: return .ignored
+        }
+        return .handled
     }
 }

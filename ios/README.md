@@ -1,6 +1,6 @@
 # Native Folio for iPhone, iPad and Mac
 
-One SwiftUI project builds a reader for **iOS 17**, **iPadOS 17** and **macOS 14** or later. Each device downloads public arXiv metadata, ranks it locally and keeps the latest daily feed, the last catch-up and your library available offline. Reading and ranking work without Python, a Folio account or an API key.
+One SwiftUI project builds a reader for **iOS 17**, **iPadOS 17** and **macOS 14** or later. Each device downloads public arXiv metadata, ranks it locally and keeps up to 45 daily editions, the last catch-up and your library available offline. Reading and ranking work without Python, a Folio account or an API key.
 
 [Run from source](#run-from-source) · [First feed](#set-up-your-feed) · [iPhone](#iphone-controls) · [iPad](#ipad-controls) · [Mac](#mac-controls) · [Support](../SUPPORT.md)
 
@@ -12,7 +12,7 @@ One SwiftUI project builds a reader for **iOS 17**, **iPadOS 17** and **macOS 14
 
 Open full size — [Ranked feed](https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/Feed.png) · [Ranking explanation](https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/Explanation.png) · [Catch up](https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.2.1/ios/Screenshots/CatchUp.png)
 
-*The iPhone previews use fictional researchers and simulated papers.*
+*These earlier iPhone previews use fictional researchers and simulated papers. The current reader has four collection controls above the list.*
 
 ## Run from source
 
@@ -22,42 +22,58 @@ Open full size — [Ranked feed](https://cdn.jsdelivr.net/gh/jfkamenik/Folio@v1.
 
 ## Set up your feed
 
-Choose **Subjects**, select one or more categories, return to setup and choose **Start**. To personalize the order, add topics, reference papers or a publication profile during setup or later in **Tune feed**.
-
-To import publications, paste a public Google Scholar URL, arXiv author URL or full name. Choose **Preview publications**, uncheck unrelated records and choose **Use profile**. An arXiv author page helps distinguish namesakes. If Scholar declines a request, try the other options. Review the suggested subjects before starting.
-
-## iPhone controls
-
-Tap a paper in **Feed** to read it, then use Back to return to the list. Tap **All subjects** to filter by category. Open **Library** to switch between **Saved** and **Feedback**. The calendar opens **Catch up**, and the sliders open **Tune feed**.
-
-Swipe left to save a paper, swipe right to rate it or pull down on the feed to refresh.
-
-## iPad controls
-
-Use **Feed**, **Saved** and **Feedback** above the list. Tap a paper to read its abstract alongside the list. Tap its points to see the ranking explanation. The sidebar button hides the list for uninterrupted reading and brings it back when you want to switch papers.
-
-- Swipe left to save a paper, swipe right to rate it or pull down on the feed to refresh.
-- In a narrow window, the list and paper use the same space. Tap a title to read and use Back to return. You can rotate the iPad or widen the window without losing the selected paper.
-- Use the search field to filter the current collection. In **Feed**, choose **All subjects** to filter by category. The calendar opens **Catch up**, and the sliders open **Tune feed**.
-- With a keyboard attached, use **⌘R** to refresh the current edition and **⌘,** to tune your feed.
-
-## Mac controls
-
-The Mac window shows the list and selected paper side by side. Drag the divider to adjust their widths. Switch between **Feed**, **Saved** and **Feedback** above the list. Use **⌘F** to search, **⌘R** to refresh the selected edition and **⌘,** to tune your feed. The calendar opens **Catch up**. Right-click a paper to save or rate it.
-
-The Mac reader checks for the daily edition at or after 07:15 local time while the window is open and on return. It does not install a login item or a scheduled background job. The [standalone Mac app](../docs/standalone-mac.md) uses a separate database and includes additional desktop features such as the background scheduler and KaTeX. The two apps do not migrate data between them.
+1. Enter a public Google Scholar URL, arXiv author URL or full name. Choose **Preview**, uncheck unrelated publications and choose **Use this profile**. An arXiv author page helps distinguish namesakes. If Scholar declines a request, try the other options.
+2. Review **Subjects** and choose **Start**. You can also skip profile import and start with subjects alone.
+3. Use **+** beside **Subjects** to change the downloaded categories, then **Save subjects**. To filter the current list, select a subject in **Subjects**. Choose it again to clear the filter.
+4. Open **Tune ranking** with the sliders. Choose a publication half-life under **Recent work**, enter **Priority topics** separated by commas or line breaks, and add **Authors to follow** or **Reference papers**. Enter one full name or one arXiv ID or link per line. You can add up to 20 reference papers. Choose **Apply & rerank**.
 
 ## Read and personalize
 
-- **Feed** scrolls continuously. Search titles, authors, IDs and abstracts, or filter by subject. Select a paper to read its abstract, inspect ranking reasons, open the arXiv page or PDF, or share its link. Single-letter math variables such as `$B$` appear in italics. More complex equations retain their original TeX.
-- **Daily refresh on iPhone and iPad** runs when you open or return to Folio after 07:15 local time. If no check has run yet, opening it earlier can fetch the previous edition. There is no scheduled background job.
-- **Catch up** downloads public papers originally submitted to your subjects over 1–30 UTC calendar dates, including today. arXiv may announce papers after their submission date. Keep the app open during a large request. Canceling or an incomplete download leaves the previous edition intact. Use the **Daily** and **Catch up** switch to go back and forth.
-- **Tune feed** lets you adjust the publication half-life, enter comma-separated topics, list followed authors by full name or add up to 20 reference arXiv IDs or links, one per line. Choose **Apply**. Use **Refresh and preview** to update your publications. Changing subjects starts a new daily feed and clears the displayed catch-up.
-- **Bookmarks and ratings** are also available in the paper view on every device. Only ratings influence future rankings. Repeat a rating to undo it. Choose **Apply feedback now** to reorder the current feed immediately.
+**Daily feed**, **Catch up**, **Saved** and **Feedback** are above the paper list on all three devices. Search for any combination of title words, authors, arXiv IDs, categories and abstract text. Choose **Clear filters** to start over.
+
+- **Daily feed** opens the latest announcement. Use the date menu to revisit up to 45 downloaded editions. An earlier edition may use different subjects.
+- **Catch up** searches original submission dates over 1–30 days including today in UTC. Check the date range and choose **Find papers**. Keep the app open during a large request. Canceling or an incomplete download leaves the previous result intact. Choose **Open last search** to read it offline. Changing subjects clears that search.
+- **Saved** contains your bookmarks. **Feedback** shows past ratings. Filter by **Interesting** or **Less relevant**. Repeat a rating to undo it. Ratings influence future rankings. Choose **Rerank now** to update the current order immediately.
+- Switch **Abstracts** to **Excerpts** for a locally selected sentence, **Compact list** for shorter rows or **AI summaries** for notes requested this session. Switching modes does not send anything to an AI service.
+- Select a paper and expand its points for a ranking explanation. Choose **Read more** for a longer abstract, the title for the arXiv record, **PDF** for the paper or **Copy arXiv link**. Single-letter math variables such as `$B$` appear in italics. More complex equations retain their original TeX.
+
+In the **…** menu, select your name or **Research profile** to review publications, **Refresh and preview** to update them or **Add researcher** to create a separate library. To switch, select a name under **Active researcher** in the profile screen. Each researcher has separate settings, editions, bookmarks, ratings and AI credentials. Only the active library receives morning updates.
+
+## iPhone controls
+
+Tap a paper to read it, then use Back to return to the list. Swipe left to save a paper or right to rate it. Press and hold for more actions. Pull down to refresh.
+
+On both iPhone and iPad, Folio checks for the daily RSS announcement when opened or brought to the foreground after 07:15 local time. If no check has run yet, opening it earlier can fetch the previous edition. There is no scheduled background job.
+
+## iPad controls
+
+Tap a paper to read it beside the list. The sidebar button hides the list for uninterrupted reading and brings it back to switch papers. In a narrow window, tap a title and use Back to return. You can rotate the iPad or widen the window without losing the selection. The same swipe, long-press and pull-to-refresh controls work on iPhone and iPad.
+
+## Mac controls
+
+Drag the divider between the list and selected paper to adjust their widths. Right-click a paper to save or rate it, open the arXiv record or PDF, or copy its link.
+
+The native Mac reader checks for the daily edition at or after 07:15 local time while the window is open and on return. The [standalone Mac app](../docs/standalone-mac.md) offers a background scheduler and KaTeX and keeps a separate library.
+
+## Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| ⌘1 or ⌘2 | Daily feed or saved papers |
+| ⌘3 | Choose a catch-up range |
+| ⌘R | Refresh the daily feed or repeat the current catch-up length through today |
+| ⌘, | Tune ranking |
+| ⌘F or / | Search the current collection |
+| J or K | Select next or previous paper |
+| A or W | Toggle the full abstract or ranking explanation |
+| S | Toggle bookmark |
+| I or X | Toggle interesting or less relevant |
+
+Single-key actions apply while browsing the paper list. You can type normally in the search field.
 
 ## AI summaries
 
-Open **Tune feed → AI summaries** or choose **Set up AI summaries** below an abstract. Select OpenAI or an OpenAI-compatible HTTPS endpoint. The Mac reader also supports a local Ollama model. Enter your model ID and any required API key, choose the paper text to share and save. **Test connection** uses a short test prompt. Both tests and summaries can incur API charges.
+Open **… → AI summaries** or **Tune ranking → AI summaries**, or choose **Set up AI summaries** below an abstract. Select OpenAI or an OpenAI-compatible HTTPS endpoint. The Mac reader also supports a local Ollama model. Enter your model ID and any required API key, choose the paper text to share and save. **Test connection** uses a short test prompt. Both tests and summaries can incur API charges.
 
 Choose **AI summary** on an individual paper. For hosted requests, review the destination and shared information, then choose **Send and summarize**. Switch between the generated note and the original abstract at any time during the session. PDF mode extracts selected passages on your device and supplies page numbers. Review the referenced pages before relying on the result. If the PDF is unavailable, you can retry with the abstract alone.
 
@@ -69,7 +85,7 @@ The reader uses up to 100 dated works, TF-IDF word and phrase similarity, [recen
 
 Profile import fetches public data from the selected provider. For Scholar, Folio also looks up the author name on arXiv to match titles to abstracts. arXiv receives the selected subjects, catch-up dates and any requested paper IDs. Network requests are serial and spaced by at least 3.1 seconds. See [arXiv RSS](https://info.arxiv.org/help/rss.html) and the [arXiv API manual](https://info.arxiv.org/help/api/user-manual.html).
 
-The app stores one local library under Application Support. Replacing the profile retains this device’s topics, references, bookmarks and feedback. Libraries do not sync. See the [privacy policy](../PRIVACY.md) and [support guide](../SUPPORT.md) for data removal and contact options.
+Folio keeps a separate folder for each researcher under Application Support. Editing a profile in place retains that library’s topics, references, bookmarks and feedback. Libraries do not sync. See the [privacy policy](../PRIVACY.md) and [support guide](../SUPPORT.md) for data removal and contact options.
 
 ## Development checks
 
@@ -79,7 +95,7 @@ From the repository root, run the dependency-free Swift checks on macOS with Xco
 ios/test.sh
 ```
 
-The checks use synthetic RSS, Atom and Scholar fixtures and temporary storage. They test profile import, math formatting, stable IDs, UTC date boundaries, pagination, invalid responses, ranking, feedback, paper selection across window sizes, refresh timing and persistence. A generated PDF and simulated provider replies exercise extraction, context sharing, local model checks and error handling without a paid request.
+The checks use synthetic RSS, Atom and Scholar fixtures and temporary storage. They test profile import, math formatting, stable IDs, UTC date boundaries, pagination, invalid responses, ranking, feedback, paper selection across window sizes, multi-term search, subject and vote filters, local excerpts, archive retention, switching researchers, refresh timing and persistence. A generated PDF and simulated provider replies exercise extraction, context sharing, local model checks and error handling without a paid request.
 
 On iPad, test a mini in portrait and a large iPad in landscape. Select a paper, rotate, hide and restore the sidebar, then narrow the window. Check that the selected paper stays open and that Back shows the list. Test search, rating, removing the selected bookmark and the 14-day calendar preset. Repeat with larger text in dark mode.
 

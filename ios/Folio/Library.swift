@@ -9,6 +9,12 @@ struct PaperSelection {
         if let id, ids.contains(id) { return }
         id = expanded ? ids.first : nil
     }
+
+    mutating func move(_ step: Int, in ids: [String]) {
+        guard !ids.isEmpty else { id = nil; return }
+        let current = id.flatMap { ids.firstIndex(of: $0) }
+        id = ids[min(ids.count - 1, max(0, current.map { $0 + step } ?? 0))]
+    }
 }
 
 struct Paper: Codable, Identifiable, Sendable {
@@ -29,14 +35,6 @@ struct Paper: Codable, Identifiable, Sendable {
         return String(calendar.component(.year, from: date))
     }
     var titleKey: String { title.lowercased().filter { $0.isLetter || $0.isNumber } }
-}
-
-extension Paper {
-    func matches(_ text: String) -> Bool {
-        text.isEmpty || title.localizedCaseInsensitiveContains(text) ||
-            abstract.localizedCaseInsensitiveContains(text) ||
-            authors.contains { $0.localizedCaseInsensitiveContains(text) } || id.contains(text)
-    }
 }
 
 struct Profile: Codable, Sendable {
@@ -68,18 +66,33 @@ struct Mark: Codable, Identifiable, Sendable {
     var vote = 0
     var changed = Date()
     var id: String { paper.id }
+
+    var score: Int?
+    var reasons: [String] = []
+    var relatedTitles: [String] = []
+
+    var recommendation: Recommendation {
+        Recommendation(paper: paper, score: score ?? 0, reasons: reasons, relatedTitles: relatedTitles)
+    }
 }
 
 struct Edition: Codable, Sendable {
     var papers: [Paper]
     var date: Date
     var days: Int?
-    var start: Date? { days.map { Subjects.interval(days: $0, now: date).start } }
+    var categories: [String] = []
+    static func day(_ date: Date) -> Int { Int(floor(date.timeIntervalSince1970 / 86_400)) }
+    var day: Int { Self.day(date) }
+
+    static func rangeLabel(days: Int, now: Date) -> String {
+        let start = Subjects.interval(days: days, now: now).start
+        let style = Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt)
+        let end = now.formatted(style) + " UTC"
+        return days == 1 ? end : "\(start.formatted(style)) – \(end)"
+    }
+
     var label: String {
-        if let start {
-            let style = Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt)
-            return "\(start.formatted(style)) – \(date.formatted(style)) UTC"
-        }
+        if let days { return Self.rangeLabel(days: days, now: date) }
         let style = Date.FormatStyle(date: .long, time: .omitted, timeZone: .gmt)
         return date.formatted(style)
     }
@@ -100,8 +113,13 @@ struct Library: Codable, Sendable {
         return checked < threshold
     }
 
-    mutating func update(_ paper: Paper, vote: Int?) {
+    mutating func update(_ paper: Paper, vote: Int?, scored: Recommendation? = nil) {
         var mark = marks[paper.id] ?? Mark(paper: paper)
+        if let scored {
+            mark.score = scored.score
+            mark.reasons = scored.reasons
+            mark.relatedTitles = scored.relatedTitles
+        }
         if let vote { mark.vote = mark.vote == vote ? 0 : vote }
         else { mark.saved.toggle() }
         mark.changed = Date()

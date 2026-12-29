@@ -4,6 +4,7 @@ struct PaperLabel: View {
     let item: Recommendation
     var showScore = true
     var selected = false
+    var mode: PaperDisplay
     @Environment(Reader.self) private var reader
 
     @ViewBuilder private var score: some View {
@@ -20,6 +21,7 @@ struct PaperLabel: View {
     }
 
     @ViewBuilder private var metadata: some View {
+        if let rank = item.rank { Text("#\(rank)").fontWeight(.semibold) }
         Text(item.paper.categories.first ?? "arXiv")
         if let date = item.paper.date {
             Text(date.formatted(Date.FormatStyle(timeZone: .gmt).month().day()))
@@ -63,42 +65,70 @@ struct PaperLabel: View {
             if !paper.byline.isEmpty {
                 Text(paper.byline).font(.caption).foregroundStyle(.primary.opacity(0.66)).lineLimit(2)
             }
-            Text(paper.abstract.paperText).font(.subheadline).lineLimit(3).foregroundStyle(.primary.opacity(0.79))
+            if mode != .compact {
+                if mode == .excerpts {
+                    Text(item.excerpt(topics: reader.library.settings.priorityTopics).paperText)
+                        .font(.subheadline).lineLimit(4)
+                } else if mode == .summaries, let summary = reader.summaries[item.id] {
+                    Label("AI summary", systemImage: "sparkles").font(.caption.bold())
+                    Text(summary.answer.paperText).font(.subheadline).lineLimit(4)
+                } else {
+                    Text(paper.abstract.paperText).font(.subheadline).lineLimit(3).foregroundStyle(.primary.opacity(0.79))
+                }
+            }
         }
         .padding(.vertical, 8)
     }
 }
 
-#if os(iOS)
-struct PaperRow: View {
+struct PaperMenu: View {
     let item: Recommendation
-    var showScore = true
+    @Environment(Reader.self) private var reader
 
     var body: some View {
-        NavigationLink {
-            PaperDetail(item: item, showScore: showScore)
-        } label: {
-            PaperLabel(item: item, showScore: showScore)
+        let saved = reader.library.marks[item.id]?.saved == true
+        Button(saved ? "Remove from saved" : "Save paper", systemImage: saved ? "bookmark.slash" : "bookmark") {
+            reader.mark(item)
         }
-        .modifier(PaperActions(paper: item.paper))
+        Button("Interesting", systemImage: "hand.thumbsup") { reader.mark(item, vote: 1) }
+        Button("Less relevant", systemImage: "hand.thumbsdown") { reader.mark(item, vote: -1) }
+        Divider()
+        Link("arXiv record", destination: item.paper.url)
+        Link("PDF", destination: item.paper.pdf)
+        Button("Copy arXiv link", systemImage: "doc.on.doc") { item.paper.copyLink() }
     }
 }
 
+private extension Paper {
+    var pdf: URL { URL(string: "https://arxiv.org/pdf")!.appending(path: id) }
+
+    @MainActor func copyLink() {
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        #else
+        UIPasteboard.general.string = url.absoluteString
+        #endif
+    }
+}
+
+#if os(iOS)
 struct PaperActions: ViewModifier {
-    let paper: Paper
+    let item: Recommendation
     @Environment(Reader.self) private var reader
 
     func body(content: Content) -> some View {
-        let saved = reader.library.marks[paper.id]?.saved == true
+        let saved = reader.library.marks[item.id]?.saved == true
         content
+            .contextMenu { PaperMenu(item: item) }
             .swipeActions(edge: .trailing) {
                 Button(saved ? "Unsave" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark") {
-                    reader.mark(paper)
+                    reader.mark(item)
                 }.tint(.indigo)
             }
             .swipeActions(edge: .leading) {
-                Button("Interesting", systemImage: "hand.thumbsup") { reader.mark(paper, vote: 1) }.tint(.teal)
-                Button("Less relevant", systemImage: "hand.thumbsdown") { reader.mark(paper, vote: -1) }.tint(.orange)
+                Button("Interesting", systemImage: "hand.thumbsup") { reader.mark(item, vote: 1) }.tint(.teal)
+                Button("Less relevant", systemImage: "hand.thumbsdown") { reader.mark(item, vote: -1) }.tint(.orange)
             }
     }
 }
@@ -108,14 +138,16 @@ struct PaperActions: ViewModifier {
 struct PaperDetail: View {
     let item: Recommendation
     let showScore: Bool
+    let mode: PaperDisplay
+    @Binding var explain: Bool
+    @Binding var fullAbstract: Bool
+    @State private var copied = false
     @Environment(Reader.self) private var reader
     @State private var allAuthors = false
     #if os(macOS)
-    @State private var explain = true
     private let titleStyle = Font.TextStyle.title
     #else
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var explain = false
     private var titleStyle: Font.TextStyle { sizeClass == .regular ? .title : .title2 }
     #endif
 
@@ -125,7 +157,10 @@ struct PaperDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(paper.categories.joined(separator: "  ·  ")).font(.caption.bold()).foregroundStyle(Color.folioAccent)
-                Text(paper.title.paperText).font(.system(titleStyle, design: .serif, weight: .bold)).textSelection(.enabled)
+                Link(destination: paper.url) {
+                    Text(paper.title.paperText).font(.system(titleStyle, design: .serif, weight: .bold))
+                        .multilineTextAlignment(.leading).foregroundStyle(.primary)
+                }.buttonStyle(.plain).help("Open arXiv record")
                 if !paper.authors.isEmpty {
                     Text(allAuthors ? paper.authors.joined(separator: ", ") : paper.byline)
                         .font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
@@ -136,6 +171,7 @@ struct PaperDetail: View {
                 if showScore {
                     DisclosureGroup("\(item.score) points · Why this paper?", isExpanded: $explain) {
                         VStack(alignment: .leading, spacing: 10) {
+                            if item.reasons.isEmpty { Text("Limited overlap with your publications and interests.") }
                             ForEach(item.reasons, id: \.self) { reason in Text(reason.paperText) }
                             Text("Points measure affinity with your publications and interests. They are not probabilities.")
                                 .foregroundStyle(.secondary)
@@ -145,14 +181,22 @@ struct PaperDetail: View {
                     .padding(12)
                     .background(Color.folioAccent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
                 }
-                SummaryPanel(item: item)
+                SummaryPanel(item: item, mode: mode, fullAbstract: $fullAbstract)
                     #if os(macOS)
                     .font(.system(size: 15))
                     #endif
                 HStack {
                     Link("arXiv record", destination: paper.url)
                     Spacer()
-                    Link("Open PDF", destination: URL(string: "https://arxiv.org/pdf/\(paper.id)")!)
+                    Link("PDF", destination: paper.pdf)
+                    Button(copied ? "Copied" : "Copy arXiv link", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                        paper.copyLink()
+                        copied = true
+                    }.labelStyle(.iconOnly).help("Copy arXiv link")
+                    .task(id: copied) {
+                        guard copied else { return }
+                        do { try await Task.sleep(for: .seconds(2)); copied = false } catch {}
+                    }
                 }
                 .buttonStyle(.bordered)
             }
@@ -184,15 +228,15 @@ struct PaperDetail: View {
         .navigationSubtitle("arXiv:\(paper.id)")
         #endif
         .toolbar {
-            Button(mark?.saved == true ? "Remove bookmark" : "Save",
-                   systemImage: mark?.saved == true ? "bookmark.fill" : "bookmark") { reader.mark(paper) }
+            Button(mark?.saved == true ? "Remove from saved" : "Save paper",
+                   systemImage: mark?.saved == true ? "bookmark.fill" : "bookmark") { reader.mark(item) }
             ShareLink(item: paper.url)
         }
     }
 
     private func vote(_ value: Int, label: String, icon: String) -> some View {
         let selected = reader.library.marks[item.id]?.vote == value
-        return Button { reader.mark(item.paper, vote: value) } label: {
+        return Button { reader.mark(item, vote: value) } label: {
             Label(label, systemImage: selected ? icon + ".fill" : icon)
                 #if os(iOS)
                 .font(.subheadline).frame(minHeight: 40)

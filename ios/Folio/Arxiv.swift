@@ -138,7 +138,7 @@ actor Arxiv {
             for paper in page.papers { merge(paper, into: &all) }
         }
         guard let release else { throw FolioError("Select at least one subject.") }
-        return Edition(papers: all.values.sorted { $0.id > $1.id }, date: release)
+        return Edition(papers: all.values.sorted { $0.id > $1.id }, date: release, categories: categories)
     }
 
     func catchUp(_ categories: [String], days: Int, now: Date = Date(),
@@ -184,6 +184,6 @@ actor Arxiv {
                 }
             }
         }
-        return Edition(papers: all.values.sorted { $0.id > $1.id }, date: now, days: days)
+        return Edition(papers: all.values.sorted { $0.id > $1.id }, date: now, days: days, categories: categories)
     }
 }

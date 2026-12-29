@@ -2,6 +2,7 @@ import Foundation
 
 struct Recommendation: Identifiable, Sendable {
     let paper: Paper
+    var rank: Int?
     var score = 0
     var reasons: [String] = []
     var relatedTitles: [String] = []
@@ -45,8 +46,7 @@ enum Ranking {
         let works = settings.profile?.works ?? []
         let ownIDs = Set(works.map(\.id))
         let ownTitles = Set(works.map(\.titleKey))
-        let topics = settings.topics.components(separatedBy: CharacterSet(charactersIn: ",\n"))
-            .map(canonical).filter { !$0.isEmpty }
+        let topics = settings.priorityTopics.map(canonical).filter { !$0.isEmpty }
         let authors = Set(settings.authors.components(separatedBy: .newlines).map(canonical).filter { !$0.isEmpty })
         let votes = marks.values.filter { $0.vote != 0 }.sorted { $0.changed > $1.changed }.prefix(240)
         let sources = works + settings.references + votes.map(\.paper)
@@ -136,6 +136,10 @@ enum Ranking {
             if $0.weight != $1.weight { return $0.weight > $1.weight }
             return $0.item.id > $1.item.id
         }
-        return results.map(\.item)
+        return results.enumerated().map { index, result in
+            var item = result.item
+            item.rank = index + 1
+            return item
+        }
     }
 }

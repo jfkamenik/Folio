@@ -41,7 +41,9 @@ struct CoreTests {
         try await profiles()
         try ranking()
         splitSelection()
+        browsing()
         try await storage()
+        try await workflow()
         try await summaries()
         print("Folio native reader · all core checks passed")
     }
@@ -153,6 +155,100 @@ struct CoreTests {
         precondition(same[0].score == 0)
     }
 
+    static func browsing() {
+        let a = Paper(id: "2402.00001", title: "Stars", abstract: "This is a background sentence. Solar wind matters.",
+                      authors: ["Ada Example"], categories: ["astro-ph.CO", "cs.LG"])
+        let b = Paper(id: "2402.00002", title: "Wind energy", authors: ["B. Example"], categories: ["cs.LG"])
+        let ranked = [Recommendation(paper: b, rank: 1), Recommendation(paper: a, rank: 2)]
+        let marks = [a.id: Mark(paper: a, saved: true, vote: 1), b.id: Mark(paper: b, vote: -1)]
+        var filter = PaperFilter(query: "  WIND   ada  cs.lg   00001 ")
+        func results(_ page: CollectionPage) -> [Recommendation] {
+            filter.results(page: page, ranked: ranked, marks: marks)
+        }
+        for page in CollectionPage.allCases { precondition(results(page).map(\.id) == [a.id]) }
+        precondition(results(.daily)[0].rank == 2)
+        filter.query = ""
+        filter.toggle("astro-ph")
+        precondition(results(.feedback).map(\.id) == [a.id])
+        filter.vote = .lessRelevant
+        precondition(results(.feedback).isEmpty)
+        filter.toggle("astro-ph")
+        precondition(results(.feedback).map(\.id) == [b.id])
+        precondition(results(.saved).map(\.id) == [a.id])
+        filter.vote = .interesting
+        precondition(results(.feedback).map(\.id) == [a.id])
+        let settings = Settings(topics: " solar wind, stars\ncosmology")
+        precondition(settings.priorityTopics == ["solar wind", "stars", "cosmology"])
+        precondition(ranked[1].excerpt(topics: settings.priorityTopics) == "Solar wind matters.")
+        precondition(Edition.rangeLabel(days: 1, now: day).hasSuffix("UTC"))
+        precondition(Edition.rangeLabel(days: 7, now: day).contains(" – "))
+        var selected = PaperSelection()
+        selected.move(1, in: ["a", "b"])
+        precondition(selected.id == "a")
+        selected.move(1, in: ["a", "b"])
+        selected.move(1, in: ["a", "b"])
+        precondition(selected.id == "b")
+        selected.move(-1, in: ["a", "b"])
+        precondition(selected.id == "a")
+    }
+
+    @MainActor static func workflow() async throws {
+        let root = Storage(folder: URL(fileURLWithPath: CommandLine.arguments[1]).appending(path: "profiles"))
+        let service = Arxiv { url in
+            guard url.host == "rss.arxiv.org" else { throw FolioError("Offline test") }
+            return rss
+        }
+        let reader = Reader(root: root, service: service)
+        await reader.start()
+        let settings = Settings(categories: ["cs.LG"], topics: "Stars")
+        try await reader.apply(settings)
+        await reader.refresh()
+        precondition(reader.ranked.count == 1 && reader.ranked.first?.rank == 1)
+        let first = reader.index.active
+        let paper = reader.ranked[0]
+        reader.mark(paper)
+        reader.mark(paper, vote: 1)
+        precondition(reader.needsRerank)
+        await reader.rerank()
+        precondition(!reader.needsRerank && reader.library.marks[paper.id]?.score == paper.score)
+        reader.summaries[paper.id] = PaperSummary(answer: "Local note", model: "test", source: "Abstract")
+        let other = Settings(profile: Profile(source: "Test Author", name: "Test Author", works: []),
+                             categories: ["cs.LG"])
+        try await reader.apply(other, adding: true)
+        await reader.refresh()
+        precondition(reader.library.marks.isEmpty && reader.index.active != first && reader.summaries.isEmpty)
+        precondition(reader.library.settings.topics.isEmpty && reader.index.researchers.count == 2)
+        let otherScope = reader.summaryScope
+        try await reader.selectResearcher(first)
+        precondition(reader.library.marks[paper.id]?.vote == 1 && reader.summaryScope != otherScope)
+        do {
+            try await reader.apply(other, adding: true)
+            preconditionFailure("An existing researcher must be switched to, not duplicated.")
+        } catch is FolioError {}
+        let folder = root.scoped(to: first)
+        let last = Edition(papers: [paper.paper], date: day, days: 7, categories: settings.categories)
+        try await folder.save(last)
+        let older = Edition(papers: [paper.paper], date: day.addingTimeInterval(-86_400), categories: settings.categories)
+        try await folder.save(older)
+        let restored = Reader(root: root, service: service)
+        await restored.start()
+        precondition(restored.index.active == first && restored.library.marks[paper.id]?.saved == true)
+        await restored.display(.catchUp)
+        precondition(restored.page == .catchUp && restored.refreshDays == 7)
+        await restored.refresh()
+        precondition(restored.error == "Offline test" && restored.edition?.date == day)
+        await restored.display(.daily, day: older.day)
+        precondition(restored.edition?.day == older.day)
+        await restored.display(.feedback)
+        await restored.refresh()
+        precondition(restored.page == .feedback)
+        try await restored.apply(Settings(categories: ["cs"]))
+        await restored.refresh()
+        precondition(restored.library.history == nil && restored.library.marks[paper.id]?.saved == true)
+        let loaded = try await folder.load()
+        precondition(loaded.history == nil && loaded.settings.categories == ["cs"])
+    }
+
     static func storage() async throws {
         var state = Library(settings: Settings(categories: ["cs.LG"]))
         let database = Storage(folder: URL(fileURLWithPath: CommandLine.arguments[1]))
@@ -162,12 +258,12 @@ struct CoreTests {
         state.update(paper, vote: 1)
         precondition(state.marks[paper.id]?.saved == true && state.marks[paper.id]?.vote == 0)
         state.checked = day
-        state.daily = Edition(papers: [paper], date: day)
+        state.daily = Edition(papers: [paper], date: day, categories: state.settings.categories)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         precondition(!state.shouldCheck(at: day, calendar: calendar))
         precondition(state.shouldCheck(at: day.addingTimeInterval(10800), calendar: calendar))
-        try await database.save(state.daily!, categories: state.settings.categories)
+        try await database.save(state.daily!)
         try await database.save(state, revision: 2)
         try await database.save(Library(), revision: 1)
         let loaded = try await database.load()
@@ -176,5 +272,19 @@ struct CoreTests {
         try await database.save(state, revision: 3)
         let changed = try await database.load()
         precondition(changed.daily == nil)
+        for i in 0..<48 {
+            let time = day.addingTimeInterval(Double(i) * 86_400)
+            try await database.save(Edition(papers: [paper], date: time, categories: ["cs.CV"]))
+        }
+        let dates = await database.dates()
+        precondition(dates.count == 45 && dates.last == Edition.day(day) + 3)
+        let oldest = try await database.archived(dates.last!)
+        precondition(oldest.papers.first?.id == paper.id)
+        let latest = try await database.load()
+        precondition(latest.daily?.day == dates.first)
+        try Data("corrupt".utf8).write(to: URL(fileURLWithPath: CommandLine.arguments[1])
+            .appending(path: "Editions/\(dates[0]).json"))
+        let recovered = try await database.load()
+        precondition(recovered.daily == nil && recovered.marks[paper.id]?.saved == true)
     }
 }

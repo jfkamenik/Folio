@@ -12,13 +12,23 @@ struct Preferences: View {
     @Environment(Reader.self) private var reader
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
-    let firstRun: Bool
+    enum Purpose: String {
+        case setup = "Set up Folio", profile = "Research profile", ranking = "Tune ranking", add = "Add researcher"
+    }
 
-    init(settings: Settings, firstRun: Bool) {
+    let purpose: Purpose
+    private var firstRun: Bool { purpose == .setup }
+    private var starting: Bool { firstRun || purpose == .add }
+    private var saveTitle: String {
+        if starting { return "Start" }
+        return purpose == .ranking ? "Apply & rerank" : "Apply"
+    }
+
+    init(settings: Settings, purpose: Purpose) {
         _draft = State(initialValue: settings)
         _references = State(initialValue: settings.references.map(\.id).joined(separator: "\n"))
         _source = State(initialValue: settings.profile?.source ?? "")
-        self.firstRun = firstRun
+        self.purpose = purpose
     }
 
     var body: some View {
@@ -29,69 +39,47 @@ struct Preferences: View {
                         Image(systemName: "book.pages.fill")
                             .font(.largeTitle).foregroundStyle(Color.folioAccent)
                         Text("Your daily arXiv").font(.system(.title, design: .serif, weight: .bold))
-                        Text("Choose subjects to start reading. Add your publications or topics to put the closest matches first.")
+                        Text("Preview your publications or start with subjects alone. You can tune the ranking as you read.")
                             .foregroundStyle(.secondary)
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }
-                profile
-                Section {
-                    NavigationLink {
-                        SubjectsPicker(selection: $draft.categories)
-                    } label: {
-                        let layout = typeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading))
-                            : AnyLayout(HStackLayout())
-                        layout {
-                            Label("Subjects", systemImage: "square.grid.2x2")
-                            if !typeSize.isAccessibilitySize { Spacer() }
-                            Text(draft.categories.isEmpty ? "Choose" : "\(draft.categories.count) selected")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if !draft.categories.isEmpty {
-                        Text(draft.categories.joined(separator: "  ·  "))
-                            .foregroundStyle(.secondary).font(.subheadline)
-                    }
-                } footer: {
-                    #if os(macOS)
-                    Text("Folio checks arXiv after 07:15 local time while the reader is open, or when it next opens. Press ⌘R to refresh.")
-                    #else
-                    Text("Folio checks arXiv on opening after 07:15 local time. Pull down to refresh anytime.")
-                    #endif
-                }
-                if !firstRun {
+                if purpose == .ranking {
+                    ranking
                     Section {
-                        Button { showingAI = true } label: {
-                            Label("AI summaries", systemImage: "sparkles")
-                        }
+                        Button { showingAI = true } label: { Label("AI summaries", systemImage: "sparkles") }
                     } footer: { Text(reader.summaryOptions.label) }
-                }
-                Section("Priority topics") {
-                    TextField("Topics, separated by commas", text: $draft.topics, axis: .vertical)
-                        .lineLimit(1...8)
-                }
-                if firstRun {
-                    Button { save() } label: {
-                        Text("Open my feed").frame(maxWidth: .infinity).bold()
+                } else {
+                    if purpose == .profile && reader.index.researchers.count > 1 {
+                        Section("Active researcher") {
+                            ForEach(reader.index.researchers) { entry in
+                                Button {
+                                    pending = true
+                                    Task {
+                                        defer { pending = false }
+                                        do { try await reader.selectResearcher(entry.id) }
+                                        catch { self.error = error.localizedDescription }
+                                    }
+                                } label: {
+                                    HStack {
+                                        Text(entry.name)
+                                        Spacer()
+                                        if entry.id == reader.index.active { Image(systemName: "checkmark") }
+                                    }
+                                }.disabled(entry.id == reader.index.active)
+                            }
+                        }
                     }
-                    .disabled(draft.categories.isEmpty)
-                }
-                Section("Follow authors") {
-                    TextField("One full name per line", text: $draft.authors, axis: .vertical)
-                        .lineLimit(1...8)
-                }
-                Section("Reference papers") {
-                    TextField("One arXiv ID or link per line", text: $references, axis: .vertical)
-                        .lineLimit(1...8)
-                }
-                Section {
-                    Stepper(value: $draft.halfLife, in: 0.5...10, step: 0.5) {
-                        Text("Half-life · \(draft.halfLife.formatted()) years")
+                    profile
+                    subjects
+                    if starting {
+                        Section {
+                            Button { save() } label: {
+                                Text("Open my feed").frame(maxWidth: .infinity).bold()
+                            }.disabled(!canSave)
+                        }
                     }
-                } footer: {
-                    Text("A shorter half-life emphasizes your recent publications. Interests, feedback and bookmarks stay in this app on this device.")
                 }
                 Section("About Folio") {
                     Link("Privacy policy", destination: URL(string: "https://github.com/jfkamenik/Folio/blob/main/PRIVACY.md")!)
@@ -109,7 +97,7 @@ struct Preferences: View {
             #endif
             .disabled(pending)
             .interactiveDismissDisabled(pending)
-            .navigationTitle(firstRun ? "Folio" : "Tune feed")
+            .navigationTitle(purpose.rawValue)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -119,7 +107,7 @@ struct Preferences: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if pending { ProgressView() }
-                    else { Button(firstRun ? "Start" : "Apply") { save() }.disabled(draft.categories.isEmpty) }
+                    else { Button(saveTitle) { save() }.disabled(!canSave) }
                 }
             }
             .sheet(isPresented: $showingAI) {
@@ -143,6 +131,59 @@ struct Preferences: View {
         #endif
     }
 
+    private var canSave: Bool {
+        !draft.categories.isEmpty && (purpose != .add || draft.profile != nil)
+    }
+
+    private var subjects: some View {
+        Section {
+            NavigationLink {
+                SubjectsPicker(selection: $draft.categories)
+            } label: {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                layout {
+                    Label("Subjects", systemImage: "square.grid.2x2")
+                    if !typeSize.isAccessibilitySize { Spacer() }
+                    Text(draft.categories.isEmpty ? "Choose" : "\(draft.categories.count) selected")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if !draft.categories.isEmpty {
+                Text(draft.categories.joined(separator: "  ·  ")).foregroundStyle(.secondary).font(.subheadline)
+            }
+        } footer: {
+            Text("Review suggested subjects before starting. Use + beside Subjects to change downloads later.")
+        }
+    }
+
+    @ViewBuilder private var ranking: some View {
+        Section {
+            Picker("Recent work", selection: $draft.halfLife) {
+                ForEach([0.5, 1, 2, 4, 8, 20], id: \.self) { years in
+                    Text(years == 0.5 ? "6 months" : years == 1 ? "1 year" : years == 2 ? "2 years · Default" : "\(Int(years)) years")
+                        .tag(years)
+                }
+            }
+        } footer: {
+            Text("A shorter half-life emphasizes recent publications. Older interests still contribute.")
+        }
+        Section("Priority topics") {
+            TextField("One topic per line or separated by commas", text: $draft.topics, axis: .vertical)
+                .lineLimit(1...8)
+        }
+        Section("Authors to follow") {
+            TextField("One full name per line", text: $draft.authors, axis: .vertical).lineLimit(1...8)
+        }
+        Section {
+            TextField("One arXiv ID or link per line", text: $references, axis: .vertical).lineLimit(1...8)
+            ForEach(draft.references) { paper in
+                Link(paper.title, destination: paper.url).font(.subheadline)
+            }
+        } header: { Text("Reference papers") } footer: {
+            Text("Add up to 20 papers. Folio looks for similar titles and abstracts in your subjects.")
+        }
+    }
+
     private var profile: some View {
         Section {
             if let profile = draft.profile {
@@ -150,7 +191,9 @@ struct Preferences: View {
                     preview = profile
                     review = true
                 } label: {
-                    Label("\(profile.name) · \(profile.works.count) works", systemImage: "person.crop.circle")
+                    let count = profile.works.count
+                    Label("\(profile.name) · \(count) \(count == 1 ? "publication" : "publications")",
+                          systemImage: "person.crop.circle")
                 }
                 Button("Remove profile", role: .destructive) {
                     draft.profile = nil
@@ -158,7 +201,7 @@ struct Preferences: View {
                 }
             }
             TextField("Scholar URL, arXiv URL or full name", text: $source, axis: .vertical)
-            Button(draft.profile?.source == source.cleaned ? "Refresh and preview" : "Preview publications") {
+            Button(draft.profile?.source == source.cleaned ? "Refresh and preview" : "Preview") {
                 pending = true
                 Task {
                     defer { pending = false }
@@ -170,15 +213,20 @@ struct Preferences: View {
             }
             .disabled(source.cleaned.isEmpty)
         } header: {
-            Text("Research profile · optional")
+            Text(purpose == .add ? "Researcher" : "Research profile · optional")
         } footer: {
-            Text("Preview sends the profile ID to Google Scholar or arXiv. Author names, including those from Scholar, go to arXiv for matching. Check for namesakes before applying. Changing profiles keeps this device’s feedback and bookmarks.")
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Preview sends the profile ID to Google Scholar or arXiv. Author names, including those from Scholar, go to arXiv for matching. Check for namesakes before applying.")
+                if purpose == .profile {
+                    Text("Editing this profile keeps its ratings and bookmarks. Choose Add researcher in the main menu for a separate library.")
+                }
+            }
         }
     }
 
     private func save() {
         guard source.cleaned.isEmpty || source.cleaned == draft.profile?.source else {
-            error = "Preview your publications and choose Use profile, or clear the profile field to continue."
+            error = "Preview your publications and choose Use this profile, or clear the profile field to continue."
             return
         }
         pending = true
@@ -186,7 +234,7 @@ struct Preferences: View {
             defer { pending = false }
             do {
                 draft.references = try await reader.service.references(references, existing: draft.references)
-                try await reader.apply(draft)
+                try await reader.apply(draft, adding: purpose == .add)
                 if !firstRun { dismiss() }
             } catch { self.error = error.localizedDescription }
         }
@@ -223,14 +271,14 @@ private struct Review: View {
                     }
                 }
             }
-            .navigationTitle("Publications")
+            .navigationTitle("Review profile")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Use profile") {
+                    Button("Use this profile") {
                         var selected = profile
                         selected.works.removeAll { excluded.contains($0.id) }
                         accept(selected)
@@ -242,6 +290,43 @@ private struct Review: View {
         }
         #if os(macOS)
         .frame(width: 510, height: 460)
+        #endif
+    }
+}
+
+struct EditSubjects: View {
+    @State var selection: [String]
+    @Environment(Reader.self) private var reader
+    @Environment(\.dismiss) private var dismiss
+    @State private var pending = false
+    @State private var failure: String?
+
+    var body: some View {
+        NavigationStack {
+            SubjectsPicker(selection: $selection)
+                .disabled(pending)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save subjects") {
+                            pending = true
+                            Task {
+                                defer { pending = false }
+                                var settings = reader.library.settings
+                                settings.categories = selection
+                                do { try await reader.apply(settings); dismiss() }
+                                catch { failure = error.localizedDescription }
+                            }
+                        }.disabled(selection.isEmpty || pending)
+                    }
+                }
+        }
+        .interactiveDismissDisabled(pending)
+        .alert("Folio", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") { failure = nil }
+        } message: { Text(failure ?? "") }
+        #if os(macOS)
+        .frame(width: 460, height: 500)
         #endif
     }
 }

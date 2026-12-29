@@ -36,26 +36,21 @@ The native iPhone, iPad and Mac readers are available from source in one [Xcode 
 
 **Subjects determine which papers arrive.** Your profile, topics, followed authors, reference papers and ratings influence their order. For example, to follow a new interest in gravitational waves, add the relevant arXiv categories, enter a phrase such as *pulsar timing arrays* and add a representative paper.
 
-| Step | iPhone, iPad and native Mac | Linux and standalone Mac |
-| --- | --- | --- |
-| Start | Choose **Subjects**, select categories and choose **Start**. A profile is optional. | Enter a profile or name, choose **Preview**, check the publications and select **Use this profile**. |
-| Review publications | Choose **Preview publications**, uncheck unrelated works and select **Use profile**. | Select your name to review, refresh or switch profiles. Each researcher has a separate library. |
-| Change subjects | Open **Tune feed → Subjects**. | Select **+** beside **Subjects**, then **Save subjects**. |
-| Set priorities | Open **Tune feed** with the sliders, add interests and up to 20 reference papers, then **Apply**. | Open **Tune ranking**, add interests and up to 15 reference papers, then **Apply & rerank**. |
+1. Enter a public Google Scholar URL, an arXiv author URL such as `https://arxiv.org/a/surname_j_1.html` or your full name. Choose **Preview**, check for namesakes and select **Use this profile**. If Scholar declines the request, try the arXiv author page. In the native readers, confirm with **Start** or begin with subjects alone.
+2. Select **+** beside **Subjects**, choose the categories you want to download and select **Save subjects**. To filter an existing list, choose a subject. Select the same subject again to clear it.
+3. Open **Tune ranking** (the sliders), choose how heavily to weight **Recent work** and add **Priority topics**, **Authors to follow** or **Reference papers**. Separate topics with commas or line breaks. Enter one full author name or one arXiv ID or link per line in the corresponding field.
+4. Choose **Apply & rerank**. Select the points on a paper to see how it matches your interests.
 
-For a profile, use a public Google Scholar URL, an arXiv author URL such as `https://arxiv.org/a/surname_j_1.html` or your full name. Check the preview for namesakes. If Scholar declines the request, try the arXiv author page. Separate topics with commas. Enter one full name per line under authors and one arXiv ID or link per line under reference papers.
+To switch researchers, open your name in the desktop sidebar or the **…** menu in the native readers. Each researcher has a separate local library. Use **Add researcher** in the native readers to start a new one. Editing an existing profile keeps its bookmarks and feedback.
 
 ## Read and personalize
 
-Scroll for more papers, search across the feed or filter by subject. Select a paper’s **points** to see why it ranked where it did. Scores compare papers within an edition. A score of 60 does not mean a 60% chance of interest.
+- **Daily feed** ranks the latest papers by relevance. Scroll for more or use the date menu to revisit up to 45 downloaded editions. Search for words in any order across titles, abstracts, authors, arXiv IDs and categories. For example, `solar wind astro-ph` finds papers containing all three terms. Search and subject filters also work in **Saved** and **Feedback**.
+- **Reading modes** include **Abstracts**, **AI summaries**, **Excerpts** and **Compact list**. In Excerpts mode, Folio picks a sentence from the abstract locally. Use **Read more** for a longer abstract. In the native readers, select a row to open the paper. On iPad and native Mac you can read alongside the list.
+- **Paper actions** include the title for the arXiv record, **PDF** for the paper and **Copy arXiv link**. The bookmark adds a paper to **Saved** without changing scores. On iPhone and iPad you can also swipe left to save or right to rate.
+- **Feedback** shows your past ratings. Filter by **Interesting** or **Less relevant**. Repeat a rating to undo it. Ratings influence the next refresh. Choose **Rerank now** to apply them immediately. Scores compare papers within an edition. A score of 60 does not mean a 60% chance of interest.
 
-- **iPhone** — Tap a paper to read its abstract, open the PDF or share the link. Swipe left on a paper to save it or right to rate it. Open **Library** for saved papers and feedback.
-- **iPad and native Mac** — Select a paper to read it beside the list. Switch between **Feed**, **Saved** and **Feedback** above the list. On iPad, hide the sidebar for a wider view or use Back in a narrow window. Swipe to save or rate on iPad, or right-click on Mac.
-- **Linux and standalone Mac** — Choose **Read more** for the full abstract, the title for the arXiv record or **PDF** for the paper. **Excerpts** shows a matching sentence offline. Use the date menu to revisit up to 45 daily editions.
-
-Mark papers **Interesting** or **Less relevant** to influence future rankings. Repeat a rating to undo it. To reorder the current feed immediately, choose **Apply feedback now** in the native readers or **Rerank now** in the desktop interface. Bookmarks keep papers in **Saved** without changing scores.
-
-Keyboard shortcuts are listed in the [Linux](linux/README.md#keyboard-shortcuts), [standalone Mac](docs/standalone-mac.md#keyboard-shortcuts), [native Mac](ios/README.md#mac-controls) and [iPad](ios/README.md#ipad-controls) guides.
+With a keyboard, use **⌘1** for Daily feed, **⌘2** for Saved, **⌘3** for Catch up and **⌘,** for Tune ranking. Use **Ctrl** on Linux. See the [native reader](ios/README.md#keyboard-shortcuts), [Linux](linux/README.md#keyboard-shortcuts) and [standalone Mac](docs/standalone-mac.md#keyboard-shortcuts) guides for more shortcuts.
 
 ### Daily refresh
 
@@ -70,17 +65,17 @@ Folio uses **07:15 local time** for its morning check of the latest [arXiv annou
 
 ### Catch up
 
-Open **Catch up** (the calendar in the native readers), set a range of **1–30 days** and select **Find papers**. The first search defaults to seven days. Folio searches arXiv even for days your device was offline, counts cross-listed papers once and ranks the entire range together.
+Open **Catch up**, set a range of **1–30 days** and select **Find papers**. The first search defaults to seven days. Folio searches arXiv even for days your device was offline, counts cross-listed papers once and ranks the entire range together.
 
 The daily feed uses **announcement dates**. Catch up uses [original submission dates](https://info.arxiv.org/help/api/user-manual.html), including today in UTC. A three-day search on May 7 covers May 5 through May 7. A paper announced today may have been submitted earlier, and some recent submissions may still be awaiting announcement.
 
-Large searches can take minutes. Keep the app open or choose **Cancel**. To revisit the last search offline, use the **Daily / Catch up** switch in the native readers or **Open last search** in the desktop dialog. Changing subjects clears that search and keeps your bookmarks and feedback.
+Large searches can take minutes. Keep the app open or choose **Cancel**. To revisit the last search offline, choose **Catch up → Open last search**. Select the date range to change it. Changing subjects clears that search and keeps your bookmarks and feedback.
 
 ## Optional AI summaries
 
 AI is off by default. Folio requests a summary only when you choose one for a paper. It asks for the main finding, approach, caveat and, with research context enabled, a possible connection to your work.
 
-1. Open **Tune feed → AI summaries** on iPhone, iPad or native Mac. On Linux and standalone Mac, choose **AI summaries** in the sidebar.
+1. Choose **AI summaries** in the **…** menu or desktop sidebar. You can also open **Tune ranking** to find AI settings.
 2. Select a provider and model. **Test connection** sends a short test prompt without research details. Hosted providers may charge for tests and summaries.
 3. Choose whether to include PDF excerpts and research context, then **Save**.
 4. Choose **AI summary** on a paper. For hosted requests in the native readers, review the destination and choose **Send and summarize**. Check claims and page references against the original paper.
@@ -106,7 +101,7 @@ The default publication half-life is **two years**. Shorten it to emphasize a re
 
 For a publication of age <em>t</em> and a chosen half-life <em>h</em>, the age weight is 0.82 × 2<sup>−t/h</sup> + 0.18 × 2<sup>−t/(4h)</sup>. The native readers share a Swift implementation. With no preferences, they order papers by descending arXiv ID. Linux and standalone Mac share a Python implementation that also considers subjects and repeated coauthors. The two implementations can produce different orders.
 
-The Python reader can match a public Scholar profile to [INSPIRE](https://inspirehep.net/) using names and publication titles, or enrich titles from arXiv. It checks for updated publications weekly and keeps the previous list if the update fails or is substantially less complete. In the native readers, refresh publications manually in **Tune feed**.
+The Python reader can match a public Scholar profile to [INSPIRE](https://inspirehep.net/) using names and publication titles, or enrich titles from arXiv. It checks for updated publications weekly and keeps the previous list if the update fails or is substantially less complete. In the native readers, open your name in the **…** menu and choose **Refresh and preview** to update your publications.
 
 [IArxiv](https://ai-sunrise.com/projects/iarxiv/) describes topic models and learning from readership. [ArXivDigest](https://arxiv.org/abs/2009.11576) motivated showing why papers match. A local [ranking experiment](test_ranking.py) hid later small-team works and measured how highly they ranked against 185 daily papers. Five overlapping time splits yielded mean average precision of 0.656 with two-year weighting and 0.657 without age decay. Authorship is a proxy for interest. This experiment provides no evidence of an advantage over IArxiv.
 
