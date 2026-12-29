@@ -43,6 +43,10 @@ struct FolioApp: App {
                 Preferences(settings: Settings(), firstRun: true)
                     #if os(macOS)
                     .frame(maxWidth: 720)
+                    #else
+                    .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 760 : .infinity)
+                    .frame(maxWidth: .infinity)
+                    .background(Color(uiColor: .systemGroupedBackground))
                     #endif
             } else {
                 #if os(macOS)
