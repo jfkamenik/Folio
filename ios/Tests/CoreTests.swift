@@ -40,9 +40,30 @@ struct CoreTests {
         try await feeds()
         try await profiles()
         try ranking()
+        splitSelection()
         try await storage()
         try await summaries()
-        print("Folio for iPhone · all core checks passed")
+        print("Folio native reader · all core checks passed")
+    }
+
+    static func splitSelection() {
+        var selection = PaperSelection()
+        selection.update(["a", "b"], expanded: false)
+        precondition(selection.id == nil) // A narrow window opens on the list.
+        selection.update(["a", "b"], expanded: true)
+        precondition(selection.id == "a")
+        selection.id = "b"
+        selection.update(["c", "a", "b"], expanded: true)
+        precondition(selection.id == "b") // Reranking leaves the current paper open.
+        selection.update(["a", "b"], expanded: false)
+        precondition(selection.id == "b")
+        selection.update(["a"], expanded: false)
+        precondition(selection.id == nil)
+        selection.update(["a"], expanded: true)
+        selection.update(["b", "c"], expanded: true)
+        precondition(selection.id == "b") // Filtering or removing the last bookmark.
+        selection.update([], expanded: true)
+        precondition(selection.id == nil)
     }
 
     static func feeds() async throws {

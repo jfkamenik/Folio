@@ -1,6 +1,6 @@
 # Folio privacy policy
 
-This policy covers the native iPhone and Mac readers in the [Folio Xcode project](ios). It describes the 1.3 builds. The [desktop download](README.md) and [Linux app](linux/README.md) have separate storage and setup instructions.
+This policy covers the native iPhone, iPad and Mac readers in the [Folio Xcode project](ios). It describes the 1.3 builds. The [desktop download](README.md) and [Linux app](linux/README.md) have separate storage and setup instructions.
 
 ## What stays on the device
 
@@ -20,7 +20,7 @@ A network service can see your IP address and the requested information. Each se
 
 In **Tune feed**, remove an imported profile or edit your interests and apply the changes. Removing the profile keeps saved papers and feedback. Select a bookmark or rating again to remove it. In **AI summaries**, turn off research context or choose **Off** to stop using the provider. Use **Remove saved key** for each configured endpoint before deleting the app, since Keychain items can outlast the installation.
 
-Deleting the iPhone app removes its local container. On Mac, quit Folio before removing the native reader’s data from its app container. See [Folio support](SUPPORT.md) for the location and contact options. For a copy or deletion of records held by a service you used, contact that service directly.
+Deleting the app on iPhone or iPad removes its local container. On Mac, quit Folio before removing the native reader’s data from its app container. See [Folio support](SUPPORT.md) for the location and contact options. For a copy or deletion of records held by a service you used, contact that service directly.
 
 ## Contact
 

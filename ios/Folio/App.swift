@@ -46,11 +46,15 @@ struct FolioApp: App {
                     #endif
             } else {
                 #if os(macOS)
-                MacReader()
+                SplitReader()
                 #else
-                TabView {
-                    Feed().tabItem { Label("Feed", systemImage: "text.book.closed") }
-                    Saved().tabItem { Label("Library", systemImage: "books.vertical") }
+                if UIDevice.current.userInterfaceIdiom == .pad {
+                    SplitReader()
+                } else {
+                    TabView {
+                        Feed().tabItem { Label("Feed", systemImage: "text.book.closed") }
+                        Saved().tabItem { Label("Library", systemImage: "books.vertical") }
+                    }
                 }
                 #endif
             }
@@ -188,18 +192,28 @@ struct CatchUp: View {
     @Environment(Reader.self) private var reader
     @Environment(\.dismiss) private var dismiss
 
+    private var presetColumns: [GridItem] {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad && presetWidth <= 44 {
+            return Array(repeating: GridItem(.flexible()), count: 5)
+        }
+        #endif
+        return [GridItem(.adaptive(minimum: max(44, presetWidth)))]
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     Stepper("Past \(days) \(days == 1 ? "day" : "days")", value: $days, in: 1...30)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: max(44, presetWidth)))]) {
+                    LazyVGrid(columns: presetColumns) {
                         ForEach([1, 3, 7, 14, 30], id: \.self) { choice in
                             Button { days = choice } label: {
                                 Text("\(choice)").monospacedDigit()
                                     .fixedSize().frame(maxWidth: .infinity, minHeight: 44)
                                     .background(days == choice ? Color.folioAccent.opacity(0.14)
                                                 : Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .foregroundStyle(days == choice ? Color.folioAccent : Color.primary)

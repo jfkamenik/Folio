@@ -1,5 +1,16 @@
 import Foundation
 
+/// Keep the same paper across reordering and resizing. In a collapsed split
+/// view, selecting a row also opens it, so let the reader choose the first one.
+struct PaperSelection {
+    var id: String?
+
+    mutating func update(_ ids: [String], expanded: Bool) {
+        if let id, ids.contains(id) { return }
+        id = expanded ? ids.first : nil
+    }
+}
+
 struct Paper: Codable, Identifiable, Sendable {
     var id: String
     var title: String

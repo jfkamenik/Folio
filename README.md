@@ -1,8 +1,8 @@
 # Folio
 
-**A personalized daily arXiv reader for Mac, Linux and iPhone.** Folio ranks new papers using your publication history, gives recent work more weight, and lets you steer the next edition with a few clicks. Select any score to see which terms or papers influenced the recommendation.
+**A personalized daily arXiv reader for Mac, Linux, iPhone and iPad.** Folio ranks new papers using your publication history, gives recent work more weight, and lets you steer the next edition with a few clicks. Select any score to see which terms or papers influenced the recommendation.
 
-**[Mac installer · 1.2](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg)** · [Mac and iPhone release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2) · [Run on iPhone](ios/README.md)
+**[Mac installer · 1.2](https://github.com/jfkamenik/Folio/releases/download/v1.2/Folio-1.2-macOS-universal.pkg)** · [Mac and iPhone release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2) · [Run on iPhone or iPad](ios/README.md)
 
 **[Linux installer · 1.2.1 (.deb)](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux_all.deb)** · [Portable archive](https://github.com/jfkamenik/Folio/releases/download/v1.2.1/Folio-1.2.1-linux.tar.gz) · [Linux setup](linux/README.md) · [Linux release notes](https://github.com/jfkamenik/Folio/releases/tag/v1.2.1)
 
@@ -35,9 +35,11 @@ On Ubuntu 24.04, follow the [Debian package instructions](linux/README.md#ubuntu
 
 The Linux reader shares the Mac feed, ranking and keyboard navigation. Use Ctrl in place of ⌘. Choose **AI summaries** in the sidebar for OpenAI, compatible endpoints or a local Ollama model.
 
-## Run on iPhone
+## Run on iPhone or iPad
 
-Open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) from the current source checkout in Xcode 16 or newer. Choose an iPhone simulator or select a signing team and your connected iPhone running iOS 17 or later. Run with **⌘R**. See the [native reader guide](ios/README.md) for setup, gestures and testing. The iPhone version is currently available from source.
+Open [ios/Folio.xcodeproj](ios/Folio.xcodeproj) from the current source checkout in Xcode 16 or newer. Choose an iPhone or iPad simulator, or select a signing team and a connected device running iOS 17 or iPadOS 17 or later. Run with **⌘R**. Both versions are available from source.
+
+On iPad, browse the ranked list beside the selected paper. Hide the list for a wider reading view. When the window is narrow, tap a paper to open it and use Back to return to the list. See the [native reader guide](ios/README.md) for setup, gestures and testing.
 
 ## Native Mac reader
 
@@ -96,11 +98,11 @@ Folio builds sparse TF-IDF vectors of words and two-word phrases with extra weig
 
 ## Optional AI summaries
 
-For Linux, see [Linux AI summaries and keyring setup](linux/README.md#ai-summaries). The following instructions cover Mac and iPhone.
+For Linux, see [Linux AI summaries and keyring setup](linux/README.md#ai-summaries). The following instructions cover Mac, iPhone and iPad.
 
 Folio generates a summary only when you request one. Reading and ranking work with AI turned off.
 
-1. On Mac choose **Folio → AI Summaries…** or click **AI summaries** in the sidebar. On iPhone open **Tune feed → AI summaries**, or tap **Set up AI summaries** on a paper.
+1. On Mac choose **Folio → AI Summaries…** or click **AI summaries** in the sidebar. On iPhone or iPad open **Tune feed → AI summaries**, or tap **Set up AI summaries** on a paper.
 2. Choose a provider from the table below. Enter your own model ID and key if required. **Test connection** sends a short test prompt with no paper or research details. Providers may charge for tests and summaries.
 3. Choose **Abstract + PDF excerpts** or **Abstract only**. Enable **Include research context** to request a specific comparison with your interests. Save the settings.
 4. Choose **AI summary** on a paper. Folio asks for the main finding, approach, caveat and, when context is available, a possible application to your research. Check numbers and page references against the original. The model can make mistakes.
@@ -119,7 +121,7 @@ For a local test, start Ollama and run `ollama pull qwen3.5:4b` in Terminal. The
 
 Importing a key leaves the original file in place. Keep credentials outside repositories and shared folders. Folio reads a key file only when you choose it in the import dialog.
 
-**Revisit a summary** by switching between **Abstracts** and **AI summaries** on Mac, or **Abstract** and **AI summary** in the iPhone paper view. Generated text stays in memory during the session. Changing settings clears it. **Clear summary** discards one answer so you can request a new one. On Mac, **Excerpts** still shows a selected sentence and local matching clues offline.
+**Revisit a summary** by switching between **Abstracts** and **AI summaries** on Mac, or **Abstract** and **AI summary** on iPhone and iPad. Generated text stays in memory during the session. Changing settings clears it. **Clear summary** discards one answer so you can request a new one. On Mac, **Excerpts** still shows a selected sentence and local matching clues offline.
 
 ## Mac schedule and local files
 
@@ -144,7 +146,7 @@ open dist/Folio-*-preview-*-macOS-universal.pkg
 The `--preview` flag includes the build number in the installer filename so local tests preserve the released file. With or without this flag, `bash release.sh` runs the offline Python tests, builds the universal app and creates a per-user **.pkg** and SHA-256 checksum in `dist/`. It verifies the package destination, payload, upgrade behavior, app signature, both architectures and startup with an empty library. It does not publish to GitHub. The last command opens Installer. If you have several builds, open the desired package in Finder.
 
 - `bash build.sh` only builds the app and prints its path. For a first install with the background job already enabled, `bash install.sh` builds and copies the app into the home Applications folder and stops if Folio already exists.
-- `python3 -B -m unittest` runs offline feed, storage and ranking tests. `python3 -B qa/mac.py` opens a temporary QA app, checks the native title bar and exercises the feed and summary controls in WKWebView with synthetic data and a loopback test server. `ios/test.sh` runs the iPhone core tests and checks the shared Swift summary client with a synthetic PDF and simulated provider responses.
+- `python3 -B -m unittest` runs offline feed, storage and ranking tests. `python3 -B qa/mac.py` opens a temporary QA app, checks the native title bar and exercises the feed and summary controls in WKWebView with synthetic data and a loopback test server. `ios/test.sh` runs the native reader core tests and checks the shared Swift summary client with a synthetic PDF and simulated provider responses.
 - `python3 -B schedule.py remove` disables the job. `python3 -B schedule.py install` restores it. Both commands operate on the copy installed in your home Applications folder.
 - `node --check ui/folio.js` checks the JavaScript syntax if you have Node installed. The optional `bash build.sh --qa` build adds a test driver for WKWebView snapshots. Keep QA builds and their temporary libraries separate from your main library.
 - Set `FOLIO_HOME` to an isolated directory for tests. The benchmark accepts two JSON files from `profiles.import_profile` and `feeds.fetch` via `python3 -B test_ranking.py --benchmark profile.json feed.json`. Keep personal data outside the repository.

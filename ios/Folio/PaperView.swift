@@ -3,14 +3,19 @@ import SwiftUI
 struct PaperLabel: View {
     let item: Recommendation
     var showScore = true
+    var selected = false
     @Environment(Reader.self) private var reader
 
     @ViewBuilder private var score: some View {
         if showScore {
-            Text("\(item.score) pts").fontWeight(.semibold)
+            let badge = Text("\(item.score) pts").fontWeight(.semibold)
                 .padding(.horizontal, 7).padding(.vertical, 3)
-                .foregroundStyle(Color.folioAccent)
-                .background(Color.folioAccent.opacity(0.13), in: Capsule())
+            if selected {
+                badge.foregroundStyle(.primary).background(.primary.opacity(0.14), in: Capsule())
+            } else {
+                badge.foregroundStyle(Color.folioAccent)
+                    .background(Color.folioAccent.opacity(0.13), in: Capsule())
+            }
         }
     }
 
@@ -68,26 +73,33 @@ struct PaperLabel: View {
 struct PaperRow: View {
     let item: Recommendation
     var showScore = true
-    @Environment(Reader.self) private var reader
 
     var body: some View {
-        let paper = item.paper
-        let mark = reader.library.marks[item.id]
         NavigationLink {
             PaperDetail(item: item, showScore: showScore)
         } label: {
             PaperLabel(item: item, showScore: showScore)
         }
-        .swipeActions(edge: .trailing) {
-            Button(mark?.saved == true ? "Unsave" : "Save",
-                   systemImage: mark?.saved == true ? "bookmark.slash" : "bookmark") {
-                reader.mark(paper)
-            }.tint(.indigo)
-        }
-        .swipeActions(edge: .leading) {
-            Button("Interesting", systemImage: "hand.thumbsup") { reader.mark(paper, vote: 1) }.tint(.teal)
-            Button("Less relevant", systemImage: "hand.thumbsdown") { reader.mark(paper, vote: -1) }.tint(.orange)
-        }
+        .modifier(PaperActions(paper: item.paper))
+    }
+}
+
+struct PaperActions: ViewModifier {
+    let paper: Paper
+    @Environment(Reader.self) private var reader
+
+    func body(content: Content) -> some View {
+        let saved = reader.library.marks[paper.id]?.saved == true
+        content
+            .swipeActions(edge: .trailing) {
+                Button(saved ? "Unsave" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark") {
+                    reader.mark(paper)
+                }.tint(.indigo)
+            }
+            .swipeActions(edge: .leading) {
+                Button("Interesting", systemImage: "hand.thumbsup") { reader.mark(paper, vote: 1) }.tint(.teal)
+                Button("Less relevant", systemImage: "hand.thumbsdown") { reader.mark(paper, vote: -1) }.tint(.orange)
+            }
     }
 }
 
@@ -102,8 +114,9 @@ struct PaperDetail: View {
     @State private var explain = true
     private let titleStyle = Font.TextStyle.title
     #else
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var explain = false
-    private let titleStyle = Font.TextStyle.title2
+    private var titleStyle: Font.TextStyle { sizeClass == .regular ? .title : .title2 }
     #endif
 
     var body: some View {
@@ -147,7 +160,9 @@ struct PaperDetail: View {
             .frame(maxWidth: 720, alignment: .leading)
             .padding(32)
             #else
-            .padding(20)
+            .frame(maxWidth: 680, alignment: .leading)
+            .padding(sizeClass == .regular ? 32 : 20)
+            .frame(maxWidth: .infinity)
             #endif
         }
         .safeAreaInset(edge: .bottom) {
@@ -156,6 +171,10 @@ struct PaperDetail: View {
                 Spacer()
                 vote(-1, label: "Less relevant", icon: "hand.thumbsdown")
             }
+            #if os(iOS)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+            #endif
             .padding(.horizontal).padding(.vertical, 8).background(.bar)
         }
         #if os(iOS)
